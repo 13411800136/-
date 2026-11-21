@@ -12,7 +12,7 @@ export default defineConfig({
     ['html', { outputFolder: 'tests/reports/playwright', open: 'never' }]
   ],
   use: {
-    baseURL: 'http://127.0.0.1:8787',
+    baseURL: 'http://127.0.0.1:8788',
     channel: 'msedge',
     viewport: { width: 1440, height: 900 },
     locale: 'zh-CN',
@@ -22,9 +22,10 @@ export default defineConfig({
     actionTimeout: 15_000
   },
   webServer: {
-    command: 'npm run start',
-    url: 'http://127.0.0.1:8787/api/v1/health',
-    reuseExistingServer: true,
-    timeout: 30_000
+    // 独立临时数据库 + 端口 8788：E2E 不写 data/factory.db
+    command: 'node scripts/e2e-server.mjs',
+    url: 'http://127.0.0.1:8788/api/v1/health',
+    reuseExistingServer: false,
+    timeout: 90_000
   }
 });
