@@ -42,8 +42,8 @@ export function OrdersPage() {
   const [params] = useSearchParams();
   const toast = useToast();
   const [status, setStatus] = useState(params.get('status') ?? '');
-  const [keywordInput, setKeywordInput] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordInput, setKeywordInput] = useState(params.get('keyword') ?? '');
+  const [keyword, setKeyword] = useState(params.get('keyword') ?? '');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [showArchived, setShowArchived] = useState(false);
@@ -62,8 +62,11 @@ export function OrdersPage() {
   }, [page, pageSize, status, keyword, showArchived]);
 
   useEffect(() => {
-    const next = params.get('status') ?? '';
-    setStatus(next);
+    const nextStatus = params.get('status') ?? '';
+    const nextKeyword = params.get('keyword') ?? '';
+    setStatus(nextStatus);
+    setKeyword(nextKeyword);
+    setKeywordInput(nextKeyword);
     setPage(1);
   }, [params]);
 
@@ -274,7 +277,7 @@ export function OrdersPage() {
           <span>
             已选择 <strong>{selected.length}</strong> 张包装中的订单
           </span>
-          <Button size="sm" variant="dark" loading={batching} className="fx-morph" data-fx-particles onClick={() => void batchConfirmShipment()}>
+          <Button size="sm" variant="dark" loading={batching} onClick={() => void batchConfirmShipment()}>
             批量确认发货
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
@@ -460,10 +463,7 @@ export function OrdersPage() {
             </Button>
             <Button
               loading={archiving}
-              disabled={archiveLoading || !archivePreview || archivePreview.count === 0}
-              className="fx-morph"
-              data-fx-particles
-              onClick={() => void runArchive()}
+              disabled={archiveLoading || !archivePreview || archivePreview.count === 0} onClick={() => void runArchive()}
             >
               确认归档
             </Button>

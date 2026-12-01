@@ -170,8 +170,7 @@ export function LoginPage() {
             type="submit"
             size="lg"
             loading={loading}
-            className="login-submit fx-mask fx-parallax"
-            data-fx-particles
+            className="login-submit"
           >
               登录系统 <ArrowRight size={17} />
             </Button>

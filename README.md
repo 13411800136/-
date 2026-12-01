@@ -11,14 +11,14 @@
 
 ## 1. 用途、版本与功能状态
 
-- 产品版本：`1.8.1`
-- 交付基线：2026-11-21 工作区版本（`v1.8.1`；Git 提交号由交付时仓库记录）
+- 产品版本：`1.9.0`
+- 交付基线：2026-12-01 工作区版本（`v1.9.0`；Git 提交号由交付时仓库记录）
 - 运行形态：单进程 Node.js 服务，生产模式同时提供 `/api/v1` 与构建后的前端静态文件
 - 核心闭环：管理员建单 → 采购 → 物流到货 → 管理员下发生产 → 生产反馈 → 管理员下发质检 → 品控录入（可含不合格）→ 管理员 PASS/返工/报废 → 必要时补产复检 → 下发包装 → 包装 → 管理员确认发货 → 物流发货 → 完成
 - v1.1.0 增强：退出登录二次确认；物流/品控/包装历史记录；现场与管理员之间的内部消息；基础数据字段名按客户/供应商/配件区分；已完整到货的任务自动离开待办队列
 - v1.2.0 增强：订单附件上限 20MB；生产按部门拆多个任务并行；生产反馈完成即离开待办并进入历史；客户税号/地址选填；管理员 12 小时内撤销待采购订单并留痕；订单列表批量确认发货
 - v1.3.0 F 切片：7 天内/逾期交期提醒（每日去重）；附件支持 PDF/PNG/JPG；库存台账 xlsx 导出
-- v1.3.1 视觉：以「工位轨道」重做界面层（`styles/line-theme.css`），功能、接口与数据不变；方向与评审见 [设计方向](docs/design-direction.md)
+- v1.9.0 视觉：按 Ant Design / SAP / Linear / Carbon 重做企业后台界面（`styles/design.css`），移除粒子与装饰特效，新增全局搜索；规范见 [设计系统](DESIGN.md)
 - v1.4.0 业务：建单/采购可直接输入新客户、供应商、配件并自动建档；品控可上报不合格并由管理员返工或报废；新增订单流水页（实时成本与利润）
 - v1.5.0 动效：按钮加入挤压、交错、形变、故障、视差、粒子、遮罩揭示七种效果；纯视觉，遵循 `prefers-reduced-motion`，可单独关闭
 - v1.6.0 运营：Particular 风格粒子与统一 1.1s 时长；通知可删除/清理已读；订单分页增强；按月归档已完成订单到 `ARCHIVE_DIR`（本机为「过去订单」），列表默认隐藏归档单
@@ -84,6 +84,7 @@ factory-system/
 - [PRD](PRD-factory.md) · [架构](docs/architecture.md) · [接口合同](docs/api-contract.md)
 - [数据字典](docs/data-dictionary.md) · [状态与数量](docs/state-and-quantity.md) · [权限](docs/permissions.md)
 - [功能状态](docs/feature-status.md) · [运维手册](docs/operations.md) · [测试记录](tests/reports/2026-11-03-acceptance.md)
+- [设计系统](DESIGN.md) · [设计方向](docs/design-direction.md)
 - [实施计划](tasks/plan.md) · [任务清单](tasks/todo.md) · [AI 协作说明](docs/ai-collaboration.md)
 
 ## 4. 配置
@@ -188,8 +189,8 @@ npm run dev
 | 后端类型检查 | `backend` | `npm run typecheck` | 不写库 | 通过 |
 | 前端类型检查 | `frontend` | `npm run typecheck` | 不写库 | 通过 |
 | 生产构建 | 根目录 | `npm run build` | 生成 `backend/dist`、`frontend/dist` | 通过 |
-| 单元 + 集成测试 | `backend` | `npm run test` | 每个测试使用临时 SQLite，结束删除 | **57/57 通过**（2026-11-21） |
-| 浏览器闭环 | 根目录 | `npm run test:e2e`（自动起独立临时库 8788，不写演示库） | 真实服务 + 真实 SQLite；创建合成订单 | **2/2 通过**（Edge，1440×900） |
+| 单元 + 集成测试 | `backend` | `npm run test` | 每个测试使用临时 SQLite，结束删除 | **61/61 通过**（2026-12-01） |
+| 浏览器闭环 | 根目录 | `npm run test:e2e`（自动起独立临时库 8788，不写演示库） | 真实服务 + 真实 SQLite；创建合成订单 | **4/4 通过**（Edge，1440×900；含全局搜索） |
 | HTTP 验收冒烟 | 根目录 | `npm run test:acceptance` | 运行中的服务 + 合成订单 | **19/19 通过**（含幂等/权限/利润/导出/库存） |
 | 备份 | 根目录 | `node scripts/backup.mjs` | 只读源库 + 写 `backups/` | 通过（含数据库 + 附件） |
 | 恢复 | 根目录 | `node scripts/restore.mjs --backup <目录> --to <新目录>` | 写入新隔离目录，不覆盖源库 | 通过（integrity ok、数量/附件校验） |

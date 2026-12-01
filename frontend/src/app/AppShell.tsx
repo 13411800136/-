@@ -20,6 +20,7 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from './AuthContext';
+import { GlobalSearch } from './GlobalSearch';
 import { Button, Modal, RoleBadge } from '../components/ui';
 import { api } from '../lib/api';
 import { initials } from '../lib/format';
@@ -237,6 +238,7 @@ export function AppShell() {
               <strong>{title}</strong>
             </div>
           </div>
+          {user.role === 'ADMIN' ? <GlobalSearch /> : null}
           <div className="topbar-right">
             <span className="topbar-date">
               {new Intl.DateTimeFormat('zh-CN', {
@@ -259,7 +261,7 @@ export function AppShell() {
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>厂序 FactoryFlow · v1.8.1</span>
+          <span>厂序 FactoryFlow · v1.9.0</span>
           <span>业务时区 Asia/Shanghai · 仅合成演示数据</span>
         </footer>
       </div>

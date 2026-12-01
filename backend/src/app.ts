@@ -24,6 +24,7 @@ import { registerNotificationRoutes } from './modules/notifications/routes.js';
 import { registerDashboardRoutes } from './modules/dashboard/routes.js';
 import { registerExceptionRoutes } from './modules/exceptions/routes.js';
 import { registerAuditRoutes } from './modules/audit/routes.js';
+import { registerSearchRoutes } from './modules/search/routes.js';
 import { registerMessageRoutes } from './modules/messages/routes.js';
 import { registerFinanceRoutes } from './modules/finance/routes.js';
 import { registerArchiveRoutes } from './modules/archive/routes.js';
@@ -132,6 +133,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await registerMessageRoutes(api, ctx);
   await registerFinanceRoutes(api, ctx);
   await registerArchiveRoutes(api, ctx);
+  await registerSearchRoutes(api, ctx);
     },
     { prefix: '/api/v1' }
   );

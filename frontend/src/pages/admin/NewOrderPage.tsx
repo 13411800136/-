@@ -352,10 +352,7 @@ export function NewOrderPage() {
             <Button
               type="submit"
               loading={submitting}
-              icon={<ClipboardCheck size={16} />}
-              className="fx-morph"
-              data-fx-particles
-            >
+              icon={<ClipboardCheck size={16} />} >
               保存订单
             </Button>
           </div>

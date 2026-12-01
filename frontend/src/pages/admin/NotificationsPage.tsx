@@ -130,7 +130,7 @@ export function NotificationsPage() {
         title="通知中心"
         description="关键业务事件持久保存；同一事件重放不会重复生成。未读数量与列表使用同一数据源。"
         actions={
-          <div className="header-actions fx-stagger">
+          <div className="header-actions">
             <Button variant="secondary" icon={<CheckCheck size={16} />} onClick={() => void markAll()} disabled={!notifications.data?.unreadCount}>
               全部已读
             </Button>

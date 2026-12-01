@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, Search, UserPlus } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
@@ -71,14 +72,23 @@ interface DepartmentRow {
 export function MasterDataPage() {
   useDocumentTitle('基础数据');
   const toast = useToast();
-  const [tab, setTab] = useState<Entity>('customers');
-  const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  const initialTab = (params.get('tab') ?? 'customers') as Entity;
+  const [tab, setTab] = useState<Entity>(initialTab);
+  const [search, setSearch] = useState(params.get('q') ?? '');
   const [modal, setModal] = useState<
     | { mode: 'create'; entity: MasterEntity }
     | { mode: 'edit'; entity: 'customers' | 'suppliers' | 'parts'; record: CustomerRow | PartRow }
     | null
   >(null);
   const [departmentModal, setDepartmentModal] = useState(false);
+
+  useEffect(() => {
+    const nextTab = params.get('tab');
+    const nextQuery = params.get('q');
+    if (nextTab) setTab(nextTab as Entity);
+    if (nextQuery !== null) setSearch(nextQuery);
+  }, [params]);
 
   const customers = useAsync<{ items: CustomerRow[] }>(() => api.get('/customers'), []);
   const suppliers = useAsync<{ items: CustomerRow[] }>(() => api.get('/suppliers'), []);

@@ -37,6 +37,7 @@
 | `modules/auth` | 登录、登出、me、演示账号 | 会话 |
 | `modules/master` | 客户/供应商/配件/部门/员工 | 基础数据 |
 | `modules/orders` | 建单、列表、详情、汇总、利润、阶段、时间线 | 订单聚合 |
+| `modules/search` | 全局搜索订单/客户/配件（只读，不含价格） | 跨模块检索 |
 | `modules/purchases` | 采购单、到货登记、到货查询 | 采购/到货 |
 | `modules/production` | 生产下发、现场任务、反馈、单价开关 | 生产 |
 | `modules/qc` | 质检下发、队列、录入、管理员 PASS | 质检 |

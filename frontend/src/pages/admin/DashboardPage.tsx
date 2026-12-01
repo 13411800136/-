@@ -72,7 +72,7 @@ export function DashboardPage() {
           </>
         }
         actions={
-          <div className="header-actions fx-stagger">
+          <div className="header-actions">
             <Button variant="secondary" icon={<ClipboardList size={16} />} onClick={() => navigate('/admin/orders')}>
               全部订单
             </Button>
@@ -288,8 +288,7 @@ export function DashboardPage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  className="btn-white fx-mask fx-parallax"
-                  data-fx-particles
+                  className="btn-white"
                   onClick={() => navigate('/admin/finance')}
                 >
                   查看订单流水 <ArrowRight size={14} />
