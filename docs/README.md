@@ -1,6 +1,6 @@
 # 文档索引
 
-版本：v1.4.0 / 2026-11-09
+版本：v1.9.0 / 2026-12-01
 本目录与仓库根文档共同构成当前版本的设计合同。历史/失效内容不得混入当前入口；如后续替代，在此标注“已替代”。
 
 | 文档 | 回答什么问题 | 状态 |
@@ -26,7 +26,8 @@
 | [../tasks/todo.md](../tasks/todo.md) | 可执行任务、验收标准、实际结果 | 当前 |
 | [../tasks/progress.md](../tasks/progress.md) | 当前摘要、阻塞、下一步 | 当前 |
 | [../tests/README.md](../tests/README.md) | 测试入口、隔离、证据、未执行项 | 当前 |
-| [../tests/reports/2026-11-03-acceptance.md](../tests/reports/2026-11-03-acceptance.md) | 实际命令、结果、失败修复、A01-A35 对照 | 当前 |
+| [../tests/reports/2026-12-01-v1.9.0.md](../tests/reports/2026-12-01-v1.9.0.md) | 当前版本实际命令、结果、失败修复、修复版收口 | 当前 |
+| [../tests/reports/2026-11-03-acceptance.md](../tests/reports/2026-11-03-acceptance.md) | 历史 v1.3.0 的 A01-A35 对照，不代表当前版本 | 历史 |
 | [../tests/reports/2026-11-09-github-readiness.md](../tests/reports/2026-11-09-github-readiness.md) | 干净安装、备份恢复、GitHub 上传前检查 | 当前 |
 | [../GITHUB.md](../GITHUB.md) | GitHub 上传前检查、远程命令、上传后验证 | 当前 |
 | [../SECURITY.md](../SECURITY.md) | 禁止提交内容、演示凭据边界、安全问题报告 | 当前 |

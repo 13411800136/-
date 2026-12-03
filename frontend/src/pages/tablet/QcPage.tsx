@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, RefreshCw, ShieldCheck } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
 import { fmtDate, fmtDateTime } from '../../lib/format';
-import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
+import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { QcHistoryItem, QcTask } from '../../lib/types';
+import { OrderFocusBar } from '../../components/OrderFocusBar';
 import {
   Alert,
   Button,
@@ -22,6 +23,11 @@ export function QcPage() {
   const [tab, setTab] = useState<'queue' | 'history'>('queue');
   const queue = useAsync<{ tasks: QcTask[] }>(() => api.get('/tablet/qc/queue'), []);
   const history = useAsync<{ items: QcHistoryItem[] }>(() => api.get('/tablet/qc/history'), []);
+  const { orderFocus } = useOrderFocus();
+  const focusedTasks = useMemo(() => {
+    const list = queue.data?.tasks ?? [];
+    return orderFocus ? list.filter((task) => task.orderNo === orderFocus) : list;
+  }, [orderFocus, queue.data]);
   const refreshAll = () => {
     queue.reload();
     history.reload();
@@ -40,11 +46,13 @@ export function QcPage() {
         }
       />
 
+      <OrderFocusBar />
+
       <div className="tablet-summary">
         <div>
           <ShieldCheck size={18} />
           <span>待质检任务</span>
-          <strong>{queue.data?.tasks.length ?? 0}</strong>
+          <strong>{focusedTasks.length}</strong>
         </div>
         <div>
           <ClipboardCheck size={18} />
@@ -60,7 +68,7 @@ export function QcPage() {
 
       <Tabs
         items={[
-          { value: 'queue', label: '待检队列', count: queue.data?.tasks.length },
+          { value: 'queue', label: '待检队列', count: focusedTasks.length },
           { value: 'history', label: '历史记录', count: history.data?.items.length }
         ]}
         value={tab}
@@ -72,11 +80,15 @@ export function QcPage() {
           <LoadingState rows={4} />
         ) : queue.error && !queue.data ? (
           <ErrorState error={queue.error} onRetry={queue.reload} />
-        ) : (queue.data?.tasks.length ?? 0) === 0 ? (
-          <EmptyState title="没有待质检任务" description="管理员下发质检后，任务会出现在这里。" icon={<ShieldCheck size={26} />} />
+        ) : focusedTasks.length === 0 ? (
+          <EmptyState
+            title={orderFocus ? '该订单当前没有待质检任务' : '没有待质检任务'}
+            description={orderFocus ? '可能尚未送检或已完成质检，可清除定位查看全部队列。' : '管理员下发质检后，任务会出现在这里。'}
+            icon={<ShieldCheck size={26} />}
+          />
         ) : (
         <div className="tablet-grid">
-          {queue.data!.tasks.map((task) => (
+          {focusedTasks.map((task) => (
             <article key={task.productionOrderId} className="tablet-task">
               <header className="tablet-task-head">
                 <div>

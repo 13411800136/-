@@ -23,6 +23,7 @@ import {
   assertOrderStatus,
   getOrderOrThrow,
   getPurchase,
+  getSingleItemOrThrow,
   type ArrivalRow,
   type OrderRow,
   type PurchaseItemRow,
@@ -33,14 +34,18 @@ const createPurchaseSchema = z
   .object({
     supplierId: z.string().min(1).optional(),
     supplierName: shortText(80, '供应商名称').optional(),
-    item: z.object({
-      partId: z.string().min(1).optional(),
-      partName: shortText(80, '配件名称').optional(),
-      spec: shortText(120, '规格').default(''),
-      quantity: positiveInt,
-      unitPrice: moneyInput
-    })
+    item: z
+      .object({
+        orderItemId: z.string().min(1).optional(),
+        partId: z.string().min(1).optional(),
+        partName: shortText(80, '配件名称').optional(),
+        spec: shortText(120, '规格').default(''),
+        quantity: positiveInt,
+        unitPrice: moneyInput
+      })
+      .strict()
   })
+  .strict()
   .refine((value) => Boolean(value.supplierId) || Boolean(value.supplierName?.trim()), {
     message: '请选择供应商，或填写新供应商名称',
     path: ['supplierName']
@@ -98,6 +103,14 @@ export async function registerPurchaseRoutes(app: FastifyInstance, ctx: AppConte
       () => {
         const order = getOrderOrThrow(db, orderId);
         assertOrderStatus(order, ['PENDING_PURCHASE', 'PURCHASING'], '当前订单状态不能创建采购单');
+        if (input.item.orderItemId) {
+          const orderItem = getSingleItemOrThrow(db, orderId);
+          if (orderItem.id !== input.item.orderItemId) {
+            throw errors.validation('采购明细不属于该订单，不能跨订单创建采购', [
+              { path: 'item.orderItemId', message: '订单明细不匹配' }
+            ]);
+          }
+        }
         const existing = db.get<{ id: string }>('SELECT id FROM purchase_orders WHERE order_id = ?', orderId);
         if (existing) throw errors.conflict('该订单已存在采购单；当前最低实现为一单一采购单');
         const supplier = input.supplierId
@@ -258,6 +271,9 @@ export async function registerPurchaseRoutes(app: FastifyInstance, ctx: AppConte
       () => {
         // 在事务内重新读取，确保累计判断与写入一致。
         const context = loadPurchaseContext(db, purchaseItemId);
+        if (context.order.cancelled_at) {
+          throw errors.invalidState('订单已撤销，不能继续登记到货');
+        }
         if (context.order.status !== 'PURCHASING') {
           throw errors.invalidState('当前订单不在采购中，不能登记到货');
         }

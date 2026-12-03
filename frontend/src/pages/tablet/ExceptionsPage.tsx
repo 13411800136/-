@@ -172,6 +172,12 @@ export function TabletExceptionsPage() {
                     <small>
                       {item.orderNo} · {fmtDateTime(item.createdAt)}
                     </small>
+                    {item.acknowledgedAt ? (
+                      <small>受理时间：{fmtDateTime(item.acknowledgedAt)}</small>
+                    ) : null}
+                    {item.resolutionNote ? (
+                      <small>处理结论：{item.resolutionNote}</small>
+                    ) : null}
                   </article>
                 ))}
               </div>
@@ -182,7 +188,7 @@ export function TabletExceptionsPage() {
             <ul>
               <li>异常记录不能修改订单数量，也不能替代质检或返工流程。</li>
               <li>只关联自己职责范围内的订单，跨部门资源会被服务端拒绝。</li>
-              <li>管理员可查看全部异常；处理状态与处理人属于 F，当前未启用。</li>
+              <li>管理员可查看全部异常；受理/解决状态、处理人与处理结论会回显在“我的上报”。</li>
             </ul>
           </Card>
         </div>

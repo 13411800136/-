@@ -482,20 +482,6 @@ export interface ProfitView extends ProfitBreakdown {
 }
 
 export function buildProfit(db: AppDatabase, order: OrderRow): ProfitView {
-  if (order.cancelled_at) {
-    const zero = computeProfit({ salesCents: 0, purchaseCents: 0, productionCents: 0 });
-    return {
-      ...zero,
-      orderId: order.id,
-      sales: '0.00',
-      purchaseCost: '0.00',
-      productionCost: '0.00',
-      platingCost: '0.00',
-      profit: '0.00',
-      margin: '0.00',
-      scopeNote: '订单已撤销，不计入预计利润。撤销前未发生采购或生产，因此成本为 0。'
-    };
-  }
   const sales = db.get<{ cents: number }>(
     'SELECT COALESCE(SUM(quantity * unit_price_cents), 0) AS cents FROM order_items WHERE order_id = ?',
     order.id
@@ -518,6 +504,20 @@ export function buildProfit(db: AppDatabase, order: OrderRow): ProfitView {
     purchaseCents: purchase?.cents ?? 0,
     productionCents: production?.cents ?? 0
   });
+  if (order.cancelled_at && breakdown.purchaseCents === 0 && breakdown.productionCents === 0) {
+    const zero = computeProfit({ salesCents: 0, purchaseCents: 0, productionCents: 0 });
+    return {
+      ...zero,
+      orderId: order.id,
+      sales: '0.00',
+      purchaseCost: '0.00',
+      productionCost: '0.00',
+      platingCost: '0.00',
+      profit: '0.00',
+      margin: '0.00',
+      scopeNote: '订单已撤销，且撤销前未发生采购或生产，不计入预计利润。'
+    };
+  }
   return {
     ...breakdown,
     orderId: order.id,
@@ -527,7 +527,9 @@ export function buildProfit(db: AppDatabase, order: OrderRow): ProfitView {
     platingCost: formatCents(breakdown.platingCents),
     profit: formatCents(breakdown.profitCents),
     margin: breakdown.marginPercent,
-    scopeNote: '预计利润：销售额 − 采购成本 − 电镀成本 − 已反馈生产完成量成本；不代表回款或财务结算。'
+    scopeNote: order.cancelled_at
+      ? '订单已撤销：以上为撤销前已发生的销售额与成本，仅作追溯展示，不计入看板/流水合计；不代表回款或财务结算。'
+      : '预计利润：销售额 − 采购成本 − 电镀成本 − 已反馈生产完成量成本；不代表回款或财务结算。'
   };
 }
 
@@ -740,6 +742,16 @@ export function assertOrderStatus(order: OrderRow, allowed: OrderStatus[], messa
     throw errors.invalidState(message, {
       currentStatus: order.status,
       statusLabel: ORDER_STATUS_LABELS[order.status]
+    });
+  }
+}
+
+/** 所有现场录入/队列都应使用的活跃订单守卫：已撤销或已删除的订单不能继续作业。 */
+export function assertOrderActive(order: OrderRow, message = '订单已撤销，不能继续执行该动作'): void {
+  if (order.cancelled_at || order.deleted_at) {
+    throw errors.invalidState(message, {
+      currentStatus: 'CANCELLED',
+      statusLabel: ORDER_STATUS_LABELS.CANCELLED
     });
   }
 }

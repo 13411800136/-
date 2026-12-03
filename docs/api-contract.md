@@ -58,7 +58,7 @@
 | `GET /orders/:id/operation-summary` | ADMIN | 数量与 allowedActions | — |
 | `GET /order-statuses` | ADMIN | 状态枚举与中文 | — |
 | `PATCH /orders/:id/status` | ADMIN | **明确拒绝** 409，防止绕过动作 | — |
-| `POST /orders/:id/withdraw` | ADMIN | 撤回进行中订单，原因必填 | 必需 |
+| `POST /orders/:id/withdraw` | ADMIN | 撤回进行中订单（非待采购/非完成），原因必填；下游队列/写入拒绝 | 必需 |
 | `DELETE /orders/:id` | ADMIN | 标记删除已撤销/已撤回或已完成订单 | 必需 |
 
 ### 2.4 采购、到货、生产
@@ -71,6 +71,7 @@
 | `POST /purchase-items/:id/arrivals` | LOGISTICS | 登记本次到货；累计≤采购量 | 必需 |
 | `POST /orders/:id/production-orders` | ADMIN | 下发生产任务；到齐后可拆多部门；累计分配≤订单量 | 必需 |
 | `POST /orders/batch/confirm-shipment` | ADMIN | 批量确认包装足量订单发货；1-50 张；整批校验 | 必需 |
+| `POST /orders/batch/delete` | ADMIN | 批量软删除已撤销/已完成订单；1-50 张；整批校验 | 必需 |
 | `POST /orders/:id/cancel` | ADMIN | 12h 内撤销待采购订单；原因必填 | 必需 |
 | `GET /production-orders/:id` | ADMIN | 任务详情与反馈 | — |
 | `PATCH /production-orders/:id/price-visibility` | ADMIN | 单价开关 | 必需 |
@@ -139,7 +140,7 @@
 | `PATCH /customers/:id` | ADMIN | 客户名称/联系方式/税号/地址；税号地址选填 |
 | `GET /orders/:id/attachments` | ADMIN | 附件列表 |
 | `GET /attachments/:id/download` | ADMIN | 鉴权下载，`Content-Disposition` |
-| `GET /exports/orders.xlsx` | ADMIN | 按 `status`/`keyword` 导出真实数据 |
+| `GET /exports/orders.xlsx` | ADMIN | 按 `status`/`keyword`/`archived` 导出，与列表同口径；支持 `CANCELLED` |
 | `GET /exports/history` | ADMIN | 从审计读取导出记录（F 切片，不是完整导出历史） |
 | `GET /notifications?unreadOnly=1` | ADMIN | 通知列表 + unreadCount |
 | `GET /notifications/unread-count` | ADMIN | 未读数 |
@@ -158,10 +159,10 @@
 | `GET /tablet/order-options` | 现场角色 | 可关联订单选项 |
 | `GET /exceptions` | ADMIN | 全部异常 |
 | `GET /exceptions/:id` | 上报人/ADMIN | 异常详情 |
-| `POST /exceptions/:id/acknowledge` | ADMIN | 受理异常（可填说明），通知上报人 | 必需 |
-| `POST /exceptions/:id/resolve` | ADMIN | 解决异常，结论必填，通知上报人 | 必需 |
+| `POST /exceptions/:id/acknowledge` | ADMIN | 受理异常（可填说明）；上报人“我的上报”可见状态 | 必需 |
+| `POST /exceptions/:id/resolve` | ADMIN | 解决异常，结论必填；上报人“我的上报”可见结论 | 必需 |
 | `POST /notifications/batch` | ADMIN | 批量删除或标为已读（1–100 条） | 必需 |
-| `GET /search?q=&limit=` | ADMIN | 全局搜索订单/客户/配件（只读，不返回价格） | — |
+| `GET /search?q=&limit=` | 已认证 | 全局搜索：ADMIN 搜全部订单/客户/配件；物流/生产/品控/包装按职责范围只搜当前可处理订单，客户/配件为空；只读，不返回价格 | — |
 | `PATCH /exceptions/:id` | — | 不提供（404），避免通用状态修改 | — |
 | `GET /audit-logs` | ADMIN | 分页/资源/结果/关键词筛选 |
 | `DELETE/PATCH /audit-logs/:id` | ADMIN | 409，审计不可改删 |
@@ -252,6 +253,7 @@
 - 多部门生产：`POST /orders/:id/production-orders` 可多次调用；`quantity` 为本次拆分数量，累计不得超过订单应交量。订单在 `IN_PRODUCTION` 时仍可新增任务，但不能超过剩余可分配量。
 - 撤销：`POST /orders/:id/cancel`，请求 `{"reason":"客户临时取消"}`。仅 ADMIN；仅 `PENDING_PURCHASE` 且无采购/生产；创建时间 ≤12 小时；写入 `cancelled_at/cancelled_by/cancel_reason`、`ORDER_CANCELLED` 时间线和审计。成功返回有效状态 `CANCELLED`；超时 `409` 且 `details.code=CANCEL_WINDOW_EXPIRED`。
 - 批量确认发货：`POST /orders/batch/confirm-shipment`，请求 `{"orderIds":["..."]}`，1-50 张、去重。逐单校验 `PACKING` 且已包装量≥订单量；任一不满足整批 409，不部分执行。
+- 批量删除：`POST /orders/batch/delete`，请求 `{"orderIds":["..."]}`，1-50 张、去重。逐单校验已撤销/已完成；任一不满足整批 409，不部分执行；写入 `deleted_at`、`ORDER_DELETED` 时间线与审计。
 - 客户税号/地址：`POST/PATCH /customers` 可选 `taxNo`、`address`；不传或空串不报错。
 
 ## 4. 前端状态与错误映射

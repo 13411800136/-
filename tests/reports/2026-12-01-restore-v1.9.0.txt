@@ -1,0 +1,23 @@
+﻿{
+  "ok": true,
+  "targetDir": "C:\\Users\\33562\\AppData\\Local\\Temp\\factoryflow-v190-audit-20261201\\backups\\audit-v190-attachment-restore",
+  "database": "C:\\Users\\33562\\AppData\\Local\\Temp\\factoryflow-v190-audit-20261201\\backups\\audit-v190-attachment-restore\\factory.db",
+  "uploads": "C:\\Users\\33562\\AppData\\Local\\Temp\\factoryflow-v190-audit-20261201\\backups\\audit-v190-attachment-restore\\uploads",
+  "integrity": "ok",
+  "counts": {
+    "users": 6,
+    "orders": 4,
+    "orderItems": 4,
+    "attachments": 1
+  },
+  "migrations": [
+    "001_init.sql",
+    "002_internal_messages.sql",
+    "003_orders_customers_batch.sql",
+    "004_orders_archive.sql",
+    "005_orders_withdraw_exception_flow.sql",
+    "006_notifications_soft_delete.sql"
+  ],
+  "attachmentsVerified": 1
+}
+

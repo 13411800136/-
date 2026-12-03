@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 export function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
@@ -81,4 +82,16 @@ export function useDocumentTitle(title: string): void {
   useEffect(() => {
     document.title = title ? `${title} · 厂序` : '厂序 · 工厂业务协同';
   }, [title]);
+}
+
+/** 现场工作台支持从全局搜索带 ?order=SO-... 定位到单张订单。 */
+export function useOrderFocus() {
+  const [params, setParams] = useSearchParams();
+  const orderFocus = params.get('order')?.trim() ?? '';
+  const clearOrderFocus = useCallback(() => {
+    const next = new URLSearchParams(params);
+    next.delete('order');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
+  return { orderFocus, clearOrderFocus };
 }

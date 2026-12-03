@@ -1,6 +1,6 @@
 # 厂序 FactoryFlow · 工厂业务协同管理系统
 
-第三轮考核项目 · v1.4.0 · 2026-11-14
+第三轮考核项目 · v1.11.0 · 2026-12-03
 
 仓库：<https://github.com/13411800136/->
 [![CI](https://github.com/13411800136/-/actions/workflows/ci.yml/badge.svg)](https://github.com/13411800136/-/actions/workflows/ci.yml)
@@ -11,21 +11,21 @@
 
 ## 1. 用途、版本与功能状态
 
-- 产品版本：`1.9.0`
-- 交付基线：2026-12-01 工作区版本（`v1.9.0`；Git 提交号由交付时仓库记录）
+- 产品版本：`1.11.0`
+- 交付基线：2026-12-03 工作区版本（`v1.11.0`；Git 提交号由交付时仓库记录）
 - 运行形态：单进程 Node.js 服务，生产模式同时提供 `/api/v1` 与构建后的前端静态文件
 - 核心闭环：管理员建单 → 采购 → 物流到货 → 管理员下发生产 → 生产反馈 → 管理员下发质检 → 品控录入（可含不合格）→ 管理员 PASS/返工/报废 → 必要时补产复检 → 下发包装 → 包装 → 管理员确认发货 → 物流发货 → 完成
 - v1.1.0 增强：退出登录二次确认；物流/品控/包装历史记录；现场与管理员之间的内部消息；基础数据字段名按客户/供应商/配件区分；已完整到货的任务自动离开待办队列
 - v1.2.0 增强：订单附件上限 20MB；生产按部门拆多个任务并行；生产反馈完成即离开待办并进入历史；客户税号/地址选填；管理员 12 小时内撤销待采购订单并留痕；订单列表批量确认发货
 - v1.3.0 F 切片：7 天内/逾期交期提醒（每日去重）；附件支持 PDF/PNG/JPG；库存台账 xlsx 导出
-- v1.9.0 视觉：按 Ant Design / SAP / Linear / Carbon 重做企业后台界面（`styles/design.css`），移除粒子与装饰特效，新增全局搜索；规范见 [设计系统](DESIGN.md)
+- v1.9.0 视觉：按 Ant Design / SAP / Linear / Carbon 重做企业后台界面（`styles/design.css`），并按用户提供的 ERP 资源计划参考图重做管理员看板（浅蓝白画布、5 KPI、快捷入口、趋势/环形图、库存预警、公告、报表）；第二轮改为暖棉纸主题，支持昼夜自动/手动切换、7 阶段可点击流程线、订单多选批量操作与按钮触感反馈；第三轮把全局搜索扩展到现场角色并补齐黑夜模式深色表面；规范见 [设计系统](DESIGN.md)
 - v1.4.0 业务：建单/采购可直接输入新客户、供应商、配件并自动建档；品控可上报不合格并由管理员返工或报废；新增订单流水页（实时成本与利润）
 - v1.5.0 动效：按钮加入挤压、交错、形变、故障、视差、粒子、遮罩揭示七种效果；纯视觉，遵循 `prefers-reduced-motion`，可单独关闭
 - v1.6.0 运营：Particular 风格粒子与统一 1.1s 时长；通知可删除/清理已读；订单分页增强；按月归档已完成订单到 `ARCHIVE_DIR`（本机为「过去订单」），列表默认隐藏归档单
 - v1.7.0 协同与视觉：现场异常支持受理/解决闭环并通知上报人；订单可撤回（进行中）与删除（已撤销/已完成，标记删除）；界面改为奶油玻璃主题（立体方块背景、毛玻璃、大圆角按钮、白色流水按钮）
 - v1.8.0 通知与视觉：通知可删除且不会当天重新生成，支持全选/批量删除/批量已读；背景换成蓝天白墙插画并转为蓝调主题；审计日志改为自然语言描述
 
-**M 必做范围已实现并验收**，逐项状态、实现位置与证据见 [功能状态表](docs/feature-status.md)。少量 F 切片（通知全部已读、管理员审计检索、停用账号撤销旧会话、多部门生产、图片附件、库存导出、交期提醒）单独标注；多产品、电镀、多采购、导入、采购/生产等更多报表 F 未选做，代码中不提供可用入口。v1.2.0 按用户追加要求扩展了多部门生产任务、12 小时订单撤销、批量确认发货；v1.3.0 增加交期提醒、图片附件、库存导出；v1.4.0 增加现场建档、质检不合格返工/报废、订单流水，均单独记录，不冒充原 M 范围。已知问题见第 11 节。
+**M 必做范围已实现并验收**，逐项状态、实现位置与证据见 [功能状态表](docs/feature-status.md)。F 切片（R01 会话撤销、R07 多部门、R09 返工/报废部分、R17 图片附件、R19 库存导出、R20 交期提醒、R22 异常闭环、R23 审计检索）单独标注；多产品、电镀、多采购、导入、采购/生产等更多报表 F 未选做，代码中不提供可用入口。v1.2.0 按用户追加要求扩展了多部门生产任务、12 小时订单撤销、批量确认发货；v1.3.0 增加交期提醒、图片附件、库存导出；v1.4.0 增加现场建档、质检不合格返工/报废、订单流水；v1.7.0 增加异常受理/解决、撤回/删除，均单独记录，不冒充原 M 范围。已知问题见第 11 节。
 
 ## 2. 环境要求
 
@@ -52,7 +52,7 @@ factory-system/
 ├─ .env.example              配置模板（无真实秘密）
 ├─ package.json / package-lock.json
 ├─ backend/
-│  ├─ migrations/001_init.sql
+│  ├─ migrations/001_init.sql … 006_notifications_soft_delete.sql
 │  ├─ src/{server,app,config}.ts
 │  ├─ src/common/            认证、错误、幂等、金额、时间、审计、事件
 │  ├─ src/modules/           auth/master/orders/purchases/production/qc/packing/shipping/
@@ -83,7 +83,7 @@ factory-system/
 
 - [PRD](PRD-factory.md) · [架构](docs/architecture.md) · [接口合同](docs/api-contract.md)
 - [数据字典](docs/data-dictionary.md) · [状态与数量](docs/state-and-quantity.md) · [权限](docs/permissions.md)
-- [功能状态](docs/feature-status.md) · [运维手册](docs/operations.md) · [测试记录](tests/reports/2026-11-03-acceptance.md)
+- [功能状态](docs/feature-status.md) · [运维手册](docs/operations.md) · [测试记录](tests/reports/2026-12-01-v1.9.0.md)（历史版本：[v1.3.0](tests/reports/2026-11-03-acceptance.md)）
 - [设计系统](DESIGN.md) · [设计方向](docs/design-direction.md)
 - [实施计划](tasks/plan.md) · [任务清单](tasks/todo.md) · [AI 协作说明](docs/ai-collaboration.md)
 
@@ -103,7 +103,7 @@ factory-system/
 | `COOKIE_SECURE` | `auth` | HTTPS 部署时设 `true` | `false` |
 | `DEMO_MODE` | `auth` | 是否暴露演示账号列表 | `true`（生产必须 `false`） |
 | `DEMO_PASSWORD` | seed/auth | 合成演示账号密码 | `Demo@2026` |
-| `MAX_UPLOAD_MB` | `attachments` | PDF 大小上限 | `5` |
+| `MAX_UPLOAD_MB` | `attachments` | 附件大小上限（PDF/PNG/JPG） | `20` |
 | `AUTH_PEPPER` | `crypto` | 密码/会话哈希 pepper | 开发自动生成；生产必填 ≥32 字符 |
 | `LOG_LEVEL` | `server` | 日志级别 | `info` |
 | `BACKUP_DIR` | 脚本 | 备份目录 | `backups` |
@@ -189,13 +189,13 @@ npm run dev
 | 后端类型检查 | `backend` | `npm run typecheck` | 不写库 | 通过 |
 | 前端类型检查 | `frontend` | `npm run typecheck` | 不写库 | 通过 |
 | 生产构建 | 根目录 | `npm run build` | 生成 `backend/dist`、`frontend/dist` | 通过 |
-| 单元 + 集成测试 | `backend` | `npm run test` | 每个测试使用临时 SQLite，结束删除 | **61/61 通过**（2026-12-01） |
-| 浏览器闭环 | 根目录 | `npm run test:e2e`（自动起独立临时库 8788，不写演示库） | 真实服务 + 真实 SQLite；创建合成订单 | **4/4 通过**（Edge，1440×900；含全局搜索） |
+| 单元 + 集成测试 | `backend` | `npm run test` | 每个测试使用临时 SQLite，结束删除 | **81/81 通过**（2026-12-01） |
+| 浏览器闭环 | 根目录 | `npm run test:e2e`（自动起独立临时库 8788，不写演示库） | 真实服务 + 真实 SQLite；创建合成订单 | **5/5 通过**（Edge，1440×900；含全局搜索与现场范围） |
 | HTTP 验收冒烟 | 根目录 | `npm run test:acceptance` | 运行中的服务 + 合成订单 | **19/19 通过**（含幂等/权限/利润/导出/库存） |
 | 备份 | 根目录 | `node scripts/backup.mjs` | 只读源库 + 写 `backups/` | 通过（含数据库 + 附件） |
 | 恢复 | 根目录 | `node scripts/restore.mjs --backup <目录> --to <新目录>` | 写入新隔离目录，不覆盖源库 | 通过（integrity ok、数量/附件校验） |
 
-单测与集成测试覆盖：认证/会话失效、角色与部门隔离、价格裁剪、建单/采购/到货/多部门生产/质检/包装/发货、幂等同键同体与异体、库存并发与首次创建、利润 Decimal 口径、xlsx 导出鉴权、PDF/PNG 附件伪装/越权、通知未读一致与交期提醒、审计脱敏、异常上报边界。实际记录见 [测试记录](tests/reports/2026-11-03-acceptance.md)。
+单测与集成测试覆盖：认证/会话失效、角色与部门隔离、价格裁剪、建单/采购/到货/多部门生产/质检/包装/发货、幂等同键同体与异体、库存并发与首次创建、利润 Decimal 口径、xlsx 导出鉴权、PDF/PNG 附件伪装/越权、通知未读一致与交期提醒、审计脱敏、异常上报边界。实际记录见 [v1.9.0 测试记录](tests/reports/2026-12-01-v1.9.0.md)；旧版记录见 [v1.3.0 历史记录](tests/reports/2026-11-03-acceptance.md)。
 
 ### 7.2 现场演示顺序（约 5 分钟）
 
@@ -218,7 +218,7 @@ npm run dev
 - 用 `prod2` 反馈 `prod` 部门任务 → 404，数据不变。
 - 到货超过采购量、包装超过放行量、发货超过可发量 → 409，累计不变。
 - 同幂等键不同请求体 → 409；同键同体重试 → 原结果。
-- 直接 `PATCH /orders/:id/status` → 409；管理员撤销仅限待采购且创建 12 小时内，其他五类撤销入口仍返回 409；业务记录没有删除入口。
+- 直接 `PATCH /orders/:id/status` → 409；管理员撤销仅限待采购且创建 12 小时内；撤回仅用于进行中订单；删除仅限已撤销/已完成订单并标记删除；其他五类撤销入口仍返回 409。
 - 停掉后端刷新页面 → 明确错误/结果未知，不显示样例数据。
 - 质检不合格却直接 PASS → 409；未补产就下发复检 → 409；上一轮未处置就复检 → 409。
 
@@ -250,7 +250,7 @@ node scripts/backup.mjs --out backups/答辩前
 node scripts/restore.mjs --backup backups/<备份目录> --to backups/restore-check
 ```
 
-脚本拒绝覆盖非空目录；校验 manifest、数据库 SHA-256、`PRAGMA integrity_check`、订单/明细/附件数量和每个附件哈希。实际恢复验证结果见 [恢复记录](tests/reports/2026-11-03-acceptance.md)。
+脚本拒绝覆盖非空目录；校验 manifest、数据库 SHA-256、`PRAGMA integrity_check`、订单/明细/附件数量和每个附件哈希。实际恢复验证结果见 [v1.9.0 恢复记录](tests/reports/2026-12-01-restore-v1.9.0.txt)。
 
 恢复后可用独立端口和路径启动核对：
 
@@ -264,7 +264,7 @@ npm start
 ### 回退
 
 - 代码回退：`git checkout <上一版本>` 只回退代码，**不能**回退 schema 或数据。
-- 迁移回退：当前有 `001_init.sql`、`002_internal_messages.sql`、`003_orders_customers_batch.sql`；后续变更应新增迁移并评估兼容性，禁止直接改历史迁移或对运行库执行 reset。
+- 迁移回退：当前有 `001_init.sql`、`002_internal_messages.sql`、`003_orders_customers_batch.sql`、`004_orders_archive.sql`、`005_orders_withdraw_exception_flow.sql`、`006_notifications_soft_delete.sql`；后续变更应新增迁移并评估兼容性，禁止直接改历史迁移或对运行库执行 reset。
 - 数据回退：使用备份恢复到新隔离目录并核对，确认后再切换运行路径；不要用 Git 回退代替数据库恢复。
 
 ## 10. 常见问题
@@ -307,7 +307,7 @@ npm start
 
 上传步骤、远程仓库命令、公开/私有取舍和上传后验证见 [GITHUB.md](GITHUB.md)。安全边界与禁止提交内容见 [SECURITY.md](SECURITY.md)，本次干净安装/备份恢复检查见 [GitHub 准备记录](tests/reports/2026-11-09-github-readiness.md)。
 
-仓库自带 `.github/workflows/ci.yml`：推送到 `main`/`master` 或发起 PR 时，在 Node 24 上执行 `npm ci`、类型检查、57 个后端测试和构建；E2E 需要浏览器，未放进 CI，仍按本文命令在本机执行。
+仓库自带 `.github/workflows/ci.yml`：推送到 `main`/`master` 或发起 PR 时，在 Node 24 上执行 `npm ci`、类型检查、69 个后端测试和构建；E2E 需要浏览器，未放进 CI，仍按本文命令在本机执行。
 
 ---
 

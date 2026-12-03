@@ -50,6 +50,26 @@ interface Summary {
     productKinds: number;
     productQuantity: number;
   };
+  monthly: {
+    salesCents: number;
+    purchaseCents: number;
+    orderCount: number;
+  };
+  salesTrend: Array<{ month: string; salesCents: number; purchaseCents: number }>;
+  inventoryAlerts: Array<{
+    type: 'PART' | 'PRODUCT';
+    name: string;
+    spec: string;
+    quantity: number;
+    threshold: number;
+  }>;
+  recentNotifications: Array<{
+    id: string;
+    title: string;
+    body: string;
+    createdAt: string;
+    readAt: string | null;
+  }>;
   recentOrders: Array<{
     id: string;
     orderNo: string;
@@ -62,6 +82,16 @@ interface Summary {
     createdAt: string;
   }>;
   unreadNotifications: number;
+}
+
+function lastMonths(count: number): string[] {
+  const [year, month] = businessDate().split('-').map(Number) as [number, number];
+  const months: string[] = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const date = new Date(Date.UTC(year, month - 1 - offset, 1));
+    months.push(`${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`);
+  }
+  return months;
 }
 
 function buildSummary(db: AppContext['db'], adminId: string): Summary {
@@ -102,6 +132,88 @@ function buildSummary(db: AppContext['db'], adminId: string): Summary {
     productionCents: production?.cents ?? 0
   });
 
+  const monthStartIso = new Date(`${businessDate().slice(0, 7)}-01T00:00:00+08:00`).toISOString();
+  const monthlySales = db.get<{ cents: number }>(
+    `SELECT COALESCE(SUM(oi.quantity * oi.unit_price_cents), 0) AS cents
+     FROM order_items oi JOIN orders o ON o.id = oi.order_id
+     WHERE o.created_at >= ? AND o.cancelled_at IS NULL AND o.archived_at IS NULL AND o.deleted_at IS NULL`,
+    monthStartIso
+  );
+  const monthlyPurchase = db.get<{ cents: number }>(
+    `SELECT COALESCE(SUM(pi.quantity * pi.unit_price_cents), 0) AS cents
+     FROM purchase_items pi JOIN purchase_orders po ON po.id = pi.purchase_order_id
+     JOIN orders o ON o.id = po.order_id
+     WHERE o.created_at >= ? AND o.cancelled_at IS NULL AND o.archived_at IS NULL AND o.deleted_at IS NULL`,
+    monthStartIso
+  );
+  const monthlyOrders = db.get<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM orders
+     WHERE created_at >= ? AND cancelled_at IS NULL AND archived_at IS NULL AND deleted_at IS NULL`,
+    monthStartIso
+  );
+
+  const months = lastMonths(6);
+  const trendStartIso = new Date(`${months[0]}-01T00:00:00+08:00`).toISOString();
+  const salesByMonth = db.all<{ month: string; cents: number }>(
+    `SELECT strftime('%Y-%m', o.created_at, '+8 hours') AS month,
+            COALESCE(SUM(oi.quantity * oi.unit_price_cents), 0) AS cents
+     FROM orders o JOIN order_items oi ON oi.order_id = o.id
+     WHERE o.created_at >= ? AND o.cancelled_at IS NULL AND o.archived_at IS NULL AND o.deleted_at IS NULL
+     GROUP BY month`,
+    trendStartIso
+  );
+  const purchaseByMonth = db.all<{ month: string; cents: number }>(
+    `SELECT strftime('%Y-%m', o.created_at, '+8 hours') AS month,
+            COALESCE(SUM(pi.quantity * pi.unit_price_cents), 0) AS cents
+     FROM purchase_items pi JOIN purchase_orders po ON po.id = pi.purchase_order_id
+     JOIN orders o ON o.id = po.order_id
+     WHERE o.created_at >= ? AND o.cancelled_at IS NULL AND o.archived_at IS NULL AND o.deleted_at IS NULL
+     GROUP BY month`,
+    trendStartIso
+  );
+  const salesMap = new Map(salesByMonth.map((row) => [row.month, row.cents]));
+  const purchaseMap = new Map(purchaseByMonth.map((row) => [row.month, row.cents]));
+  const salesTrend = months.map((month) => ({
+    month,
+    salesCents: salesMap.get(month) ?? 0,
+    purchaseCents: purchaseMap.get(month) ?? 0
+  }));
+
+  const inventoryAlerts = [
+    ...db.all<{ type: 'PART'; name: string; spec: string; quantity: number }>(
+      `SELECT 'PART' AS type, p.name, p.spec, COALESCE(i.quantity, 0) AS quantity
+       FROM parts p LEFT JOIN part_inventory i ON i.part_id = p.id
+       WHERE p.active = 1 AND COALESCE(i.quantity, 0) <= 10
+       ORDER BY quantity, p.name LIMIT 3`
+    ),
+    ...db.all<{ type: 'PRODUCT'; name: string; spec: string; quantity: number }>(
+      `SELECT 'PRODUCT' AS type, product_name AS name, spec, quantity
+       FROM product_inventory WHERE quantity <= 10
+       ORDER BY quantity, product_name LIMIT 3`
+    )
+  ]
+    .slice(0, 4)
+    .map((row) => ({ ...row, threshold: 10 }));
+
+  const recentNotifications = db.all<{
+    id: string;
+    title: string;
+    body: string;
+    created_at: string;
+    read_at: string | null;
+  }>(
+    `SELECT id, title, body, created_at, read_at FROM notifications
+     WHERE recipient_id = ? AND deleted_at IS NULL
+     ORDER BY created_at DESC LIMIT 5`,
+    adminId
+  ).map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    createdAt: row.created_at,
+    readAt: row.read_at
+  }));
+
   const progress = db.all<{
     order_id: string;
     order_no: string;
@@ -125,7 +237,9 @@ function buildSummary(db: AppContext['db'], adminId: string): Summary {
   );
   const completedTaskCount = db.get<{ count: number }>(
     `SELECT COUNT(*) AS count FROM production_orders p
-     WHERE (SELECT COALESCE(SUM(f.quantity), 0) FROM production_feedbacks f
+     JOIN orders o ON o.id = p.order_id
+     WHERE o.cancelled_at IS NULL AND o.archived_at IS NULL AND o.deleted_at IS NULL
+       AND (SELECT COALESCE(SUM(f.quantity), 0) FROM production_feedbacks f
             WHERE f.production_order_id = p.id) >= p.quantity`
   );
 
@@ -180,6 +294,7 @@ function buildSummary(db: AppContext['db'], adminId: string): Summary {
     `SELECT o.id, o.order_no, o.customer_name, oi.product_name, oi.quantity, o.status, o.due_date, o.created_at,
             o.cancelled_at
      FROM orders o JOIN order_items oi ON oi.order_id = o.id
+     WHERE o.deleted_at IS NULL AND o.archived_at IS NULL
      ORDER BY o.created_at DESC, o.id DESC LIMIT 6`
   ).map((row) => ({
     id: row.id,
@@ -194,7 +309,7 @@ function buildSummary(db: AppContext['db'], adminId: string): Summary {
   }));
 
   const unread = db.get<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM notifications WHERE recipient_id = ? AND read_at IS NULL',
+    'SELECT COUNT(*) AS count FROM notifications WHERE recipient_id = ? AND read_at IS NULL AND deleted_at IS NULL',
     adminId
   );
 
@@ -237,6 +352,14 @@ function buildSummary(db: AppContext['db'], adminId: string): Summary {
       productKinds: inventory?.product_kinds ?? 0,
       productQuantity: inventory?.product_qty ?? 0
     },
+    monthly: {
+      salesCents: monthlySales?.cents ?? 0,
+      purchaseCents: monthlyPurchase?.cents ?? 0,
+      orderCount: monthlyOrders?.count ?? 0
+    },
+    salesTrend,
+    inventoryAlerts,
+    recentNotifications,
     recentOrders,
     unreadNotifications: unread?.count ?? 0
   };

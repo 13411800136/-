@@ -1,5 +1,5 @@
 requirement,m_status,implementation,api,tables,tests,result,notes
-R01 身份与会话,已验收,modules/auth/routes.ts; common/auth.ts; common/crypto.ts,POST /auth/login; GET /auth/me; POST /auth/logout,users;sessions;audit_logs,tests/integration/auth.test.ts;master-session.test.ts;tests/e2e/full-flow.spec.ts,61/61 + 4/4 通过,真实会话与角色；停用撤销旧会话
+R01 身份与会话,已验收,modules/auth/routes.ts; common/auth.ts; common/crypto.ts,POST /auth/login; GET /auth/me; POST /auth/logout,users;sessions;audit_logs,tests/integration/auth.test.ts;master-session.test.ts;tests/e2e/full-flow.spec.ts,68/68 + 4/4 通过,真实会话与角色；停用撤销旧会话
 R02 基础数据,已验收,modules/master/routes.ts,GET/POST/PATCH /customers /suppliers /parts /departments /users,users;departments;customers;suppliers;parts,tests/integration/master-session.test.ts,通过,编码唯一；停用不删历史
 R03 业务订单,已验收,modules/orders/routes.ts; orders/service.ts; modules/master/auto-create.ts,GET/POST /orders; GET /orders/:id,orders;order_items;order_timeline;audit_logs,tests/integration/order-flow.test.ts;inline-master-qc-finance.test.ts;tests/e2e/full-flow.spec.ts,通过,单产品；输入新客户/新配件自动建档；无编辑取消
 R04 采购,已验收,modules/purchases/routes.ts,POST /orders/:id/purchase-orders,purchase_orders;purchase_items,tests/integration/order-flow.test.ts,通过,一单一采购单；价格快照
@@ -10,22 +10,22 @@ R08 单价开关,已验收,modules/production/routes.ts,PATCH /production-orders
 R09 质检,已验收,modules/qc/routes.ts,POST /orders/:id/dispatch-qc; POST /production-orders/:id/qc-records; POST /qc-records/:id/decision,qc_records;production_orders,tests/integration/order-flow.test.ts;inline-master-qc-finance.test.ts,通过,全检；不合格必须处置；返工/报废退回补产复检
 R10 包装,已验收,modules/packing/routes.ts,POST /orders/:id/dispatch-packing; POST /orders/:id/packing-records,packing_records,tests/integration/order-flow.test.ts,通过,≤放行/应交
 R11 发货,已验收,modules/shipping/routes.ts,POST /orders/:id/trigger-shipment; POST /orders/:id/shipments,shipment_records;orders,tests/integration/order-flow.test.ts,通过,≤可发/应交；足量完成
-R12 撤销修正,已实现（M 边界）,modules/cancellations/routes.ts,POST /{resource}/:id/cancel; DELETE /{resource}/:id,无,auth.test.ts,409 FEATURE_NOT_ENABLED,不删除记录；F 撤销未选做
+R12 撤销修正,已实现（M 边界 + 用户追加）,modules/cancellations/routes.ts; modules/orders/routes.ts,POST /{resource}/:id/cancel（409）; POST /orders/:id/cancel; POST /orders/:id/withdraw; DELETE /orders/:id,orders;audit_logs;order_timeline,tests/integration/auth.test.ts;order-ops.test.ts;orders-withdraw-delete.test.ts;audit-fixes.test.ts,通过,五类业务撤销 409；12h 待采购撤销；进行中撤回；已撤销/已完成软删除；非原 M 扩展
 R13 配件库存,已验收,modules/inventory/routes.ts,POST /inventory/parts/adjust; GET /inventory/parts/:id/logs,part_inventory;inventory_logs,tests/integration/inventory.test.ts,通过,非负；幂等；条件更新
 R14 成品库存,已验收,modules/inventory/routes.ts,POST /inventory/products/adjust; GET /inventory/products/:id/logs,product_inventory;inventory_logs,tests/integration/inventory.test.ts,通过,唯一身份；首建并发
 R15 利润,已验收,common/money.ts; orders/service.ts; modules/finance/routes.ts,GET /orders/:id/profit; GET /orders/:id; GET /finance/summary,orders;order_items;purchase_items;production_feedbacks,tests/unit/money.test.ts;order-flow.test.ts;inline-master-qc-finance.test.ts,878.00 / 70.24%,整数分；预计利润；订单流水实时汇总
 R16 时间线与状态,已验收,common/events.ts; orders/service.ts,GET /orders/:id/timeline; GET /orders/:id/operation-summary,order_timeline;orders,tests/integration/order-flow.test.ts;tests/e2e/full-flow.spec.ts,13 事件/9 阶段,直接 PATCH 409
 R17 附件,已验收,modules/attachments/routes.ts,POST /orders/:id/attachments; GET /attachments/:id/download,attachments,tests/integration/export-attachment.test.ts;f-extensions.test.ts,通过,PDF/PNG/JPG≤20MB；扩展名/MIME/魔数一致；鉴权
 R18 导入,不适用,无（基础数据页面维护）,无,无,--,不适用,范围表 M 允许不提供
-R19 导出,已验收,modules/exports/routes.ts,GET /exports/orders.xlsx; GET /exports/inventory.xlsx,orders;order_items;part_inventory;product_inventory;audit_logs,tests/integration/export-attachment.test.ts;f-extensions.test.ts,通过,订单+库存 xlsx；真实文件；鉴权
+R19 导出,已验收,modules/exports/routes.ts,GET /exports/orders.xlsx; GET /exports/inventory.xlsx,orders;order_items;part_inventory;product_inventory;audit_logs,tests/integration/export-attachment.test.ts;f-extensions.test.ts;audit-fixes.test.ts,通过,订单+库存 xlsx；与列表同口径；支持已撤销/归档筛选；鉴权
 R20 通知,已验收,common/events.ts; modules/notifications/routes.ts; reminders.ts,GET /notifications; GET /notifications/unread-count; POST /notifications/:id/read; POST /notifications/mark-all-read,notifications,tests/integration/order-flow.test.ts;notifications-dashboard.test.ts;f-extensions.test.ts,通过,关键事件；未读一致；交期提醒每日去重 F 切片
 R21 看板,已验收,modules/dashboard/routes.ts,GET /dashboard/summary,dashboard 查询业务表,tests/integration/notifications-dashboard.test.ts;截图,通过,状态/生产/利润/临期/库存
-R22 异常上报,已验收,modules/exceptions/routes.ts,POST /tablet/exceptions; GET /exceptions,tablet_exceptions;order_timeline;notifications,tests/integration/notifications-dashboard.test.ts,通过,跨部门 404；不改数量
+R22 异常上报,已验收（F 切片）,modules/exceptions/routes.ts; pages/tablet/ExceptionsPage.tsx,POST /tablet/exceptions; GET /tablet/exceptions; GET /exceptions; POST /exceptions/:id/acknowledge; POST /exceptions/:id/resolve,tablet_exceptions;order_timeline;notifications,tests/integration/notifications-dashboard.test.ts;audit-fixes.test.ts,通过,职责范围校验；待处理/处理中/已解决；上报人“我的上报”可读状态与结论；不改数量
 R23 审计,已验收,common/audit.ts; modules/audit/routes.ts,GET /audit-logs,audit_logs,tests/integration/order-flow.test.ts;notifications-dashboard.test.ts,通过,脱敏；只读；管理员检索 F 切片
 R24 重试与弱网,已验收,frontend/lib/api.ts; hooks.ts; 各表单,写接口幂等键,idempotency_requests,tests/e2e/network-retry.spec.ts,通过,未知结果/草稿/同键重试
 R25 可靠性,已验收,db/database.ts; common/idempotency.ts; services,--,全部业务表,tests/integration/inventory.test.ts;atomicity.test.ts,通过,事务/约束/并发/回滚
-R26 环境交付,已验收,config.ts; migrate.ts; seed.ts; scripts/backup|restore,GET /health; GET /ready,--,tests/reports/clean-room-*;backup-run.txt;restore-run.txt,通过,干净安装+恢复新实例
-R27 AI 与文档,已验收,PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests,--,--,本报告/追溯/功能状态,通过,与当前版本一致
+R26 环境交付,已验收,config.ts; migrate.ts; seed.ts; scripts/backup|restore,GET /health; GET /ready,--,tests/reports/2026-12-01-v1.9.0.md;本轮 setup/backup/restore,通过,干净安装；001-006 迁移；备份恢复 integrity ok；订单/明细/附件核对
+R27 AI 与文档,已验收（本次修复版重新核对）,PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests,--,--,本报告/追溯/功能状态/文档一致性检查,通过,与 v1.9.0 实现一致；旧报告标历史；未实现项如实标注
 MSG-01 内部消息,已验收,modules/messages/routes.ts; pages/MessagesPage.tsx,GET/POST /messages; GET /messages/inbox; GET /messages/sent; POST /messages/:id/read,internal_messages;audit_logs,tests/integration/messages.test.ts;tests/evidence/e2e/12-internal-messages.png,41/41 + 浏览器通过,岗位间沟通；关联职责范围订单；未读/已读
 X01 多部门生产,已验收,modules/production/routes.ts; OrderDetailPage; ProductionModal,POST /orders/:id/production-orders（多任务）,production_orders;production_feedbacks,tests/integration/order-ops.test.ts;18-multi-department-production.png,41/41 + 浏览器通过,任务合计≤订单量；逐任务反馈/质检
 X02 12h撤销,已验收,modules/orders/routes.ts; CancelOrderModal,POST /orders/:id/cancel,orders.cancelled_at;audit_logs;order_timeline,tests/integration/order-ops.test.ts;16/17 截图,41/41 + 浏览器通过,管理员；待采购；≤12h；记录原因
@@ -49,3 +49,7 @@ v1.7-4 奶油玻璃主题,已验收,styles/rhine-glass.css; app/AppBackground.ts
 "v1.9-1 设计系统重做","已验收","styles/design.css; DESIGN.md","—","—","tests/evidence/e2e/80-93","通过","Ant/SAP/Linear/Carbon 参考；8px 网格；单一品牌蓝"
 "v1.9-2 移除粒子与装饰特效","已验收","EffectsLayer.tsx; effects.css 已删除","—","—","grep fx- 无残留","通过","按钮粒子、遮罩、视差、毛玻璃全部移除"
 "v1.9-3 全局搜索","已验收","app/GlobalSearch.tsx; modules/search/routes.ts","GET /search","orders/customers/parts","search.test.ts; global-search.spec.ts","通过","Ctrl+K；分组结果；不返回敏感字段"
+"v1.10-1 界面风格切换","已验收","app/ThemeContext.tsx; components/AppearanceMenu.tsx; styles/style-presets.css","—","—","docs/ui-review-2026-12-02/style-*.png","通过","7 种风格，localStorage 持久化"
+"v1.10-2 会话式内部消息","已验收","pages/MessagesPage.tsx; modules/messages/routes.ts","GET /messages/conversations; GET /messages/conversations/:id; POST /messages/conversations/:id/read","internal_messages","messages-conversations.test.ts","通过","全员会话、未读、已读、关联订单"
+"v1.10-3 图表交互","已验收","components/DashboardCharts.tsx","GET /orders","orders/status","docs/ui-review-2026-12-02/donut-*.png","通过","折线跟踪与环图点击钻取"
+"v1.10-4 数据路径与归档切换","已验收","modules/settings/routes.ts; pages/admin/SettingsPage.tsx; migrations/007_app_settings.sql","GET/PATCH /settings/storage","app_settings","settings-storage.test.ts","通过","路径展示、可写校验、持久化"

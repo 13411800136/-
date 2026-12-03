@@ -7,13 +7,24 @@ import { ok } from '../../common/http.js';
 import { businessDate } from '../../common/time.js';
 import { validate } from '../../common/validation.js';
 import type { AppContext } from '../../common/types.js';
-import { ORDER_STATUS_LABELS, type OrderStatus } from '../orders/service.js';
+import { ORDER_STATUS_LABELS, effectiveStatus, type OrderStatus } from '../orders/service.js';
 
 const exportQuery = z.object({
   status: z
-    .enum(['PENDING_PURCHASE', 'PURCHASING', 'IN_PRODUCTION', 'PENDING_QC', 'QC_DONE', 'PACKING', 'SHIPPING', 'COMPLETED'])
+    .enum([
+      'PENDING_PURCHASE',
+      'PURCHASING',
+      'IN_PRODUCTION',
+      'PENDING_QC',
+      'QC_DONE',
+      'PACKING',
+      'SHIPPING',
+      'COMPLETED',
+      'CANCELLED'
+    ])
     .optional(),
-  keyword: z.string().trim().max(80).optional()
+  keyword: z.string().trim().max(80).optional(),
+  archived: z.enum(['0', '1']).optional()
 });
 
 interface ExportRow {
@@ -25,6 +36,7 @@ interface ExportRow {
   unit_price_cents: number;
   due_date: string;
   status: OrderStatus;
+  cancelled_at: string | null;
   created_at: string;
 }
 
@@ -35,22 +47,27 @@ export async function registerExportRoutes(app: FastifyInstance, ctx: AppContext
 
   app.get('/exports/orders.xlsx', admin, async (request, reply) => {
     const query = validate(exportQuery, request.query);
-    const where: string[] = [];
+    const where: string[] = ['o.deleted_at IS NULL'];
+    where.push(query.archived === '1' ? 'o.archived_at IS NOT NULL' : 'o.archived_at IS NULL');
     const params: string[] = [];
-    if (query.status) {
-      where.push('o.status = ?');
+    if (query.status === 'CANCELLED') {
+      where.push('o.cancelled_at IS NOT NULL');
+    } else if (query.status) {
+      where.push('o.cancelled_at IS NULL AND o.status = ?');
       params.push(query.status);
+    } else {
+      where.push('o.cancelled_at IS NULL');
     }
     if (query.keyword) {
-      where.push('(o.order_no LIKE ? OR o.customer_name LIKE ? OR oi.product_name LIKE ?)');
+      where.push('(o.order_no LIKE ? OR o.customer_name LIKE ? OR oi.product_name LIKE ? OR oi.spec LIKE ?)');
       const like = `%${query.keyword}%`;
-      params.push(like, like, like);
+      params.push(like, like, like, like);
     }
     const rows = db.all<ExportRow>(
       `SELECT o.order_no, o.customer_name, oi.product_name, oi.spec, oi.quantity,
-              oi.unit_price_cents, o.due_date, o.status, o.created_at
+              oi.unit_price_cents, o.due_date, o.status, o.cancelled_at, o.created_at
        FROM orders o JOIN order_items oi ON oi.order_id = o.id
-       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       WHERE ${where.join(' AND ')}
        ORDER BY o.created_at DESC, o.id DESC LIMIT 10000`,
       ...params
     );
@@ -89,7 +106,7 @@ export async function registerExportRoutes(app: FastifyInstance, ctx: AppContext
         unitPrice: Number((row.unit_price_cents / 100).toFixed(2)),
         amount: Number(((row.quantity * row.unit_price_cents) / 100).toFixed(2)),
         dueDate: row.due_date,
-        status: ORDER_STATUS_LABELS[row.status],
+        status: ORDER_STATUS_LABELS[effectiveStatus(row)],
         createdAt: new Intl.DateTimeFormat('zh-CN', {
           timeZone: 'Asia/Shanghai',
           year: 'numeric',

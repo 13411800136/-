@@ -75,7 +75,7 @@ export function ExceptionsPage() {
       await api.post(path, { note: note.trim() }, `${key}-${modal.item.id}-${modal.type}`);
       toast.success(
         modal.type === 'ack' ? '已开始处理' : '异常已解决',
-        modal.type === 'ack' ? '上报人会在通知中心看到受理结果' : '处理结论已回给上报人'
+        modal.type === 'ack' ? '上报人可在“我的上报”看到受理状态与说明' : '处理结论已回给上报人，可在“我的上报”查看'
       );
       setModal(null);
       renew();

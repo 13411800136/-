@@ -349,6 +349,65 @@ export async function registerOrderRoutes(app: FastifyInstance, ctx: AppContext)
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
 
+  app.post('/orders/batch/delete', admin, async (request, reply) => {
+    const key = requireIdempotencyKey(request);
+    const input = validate(batchConfirmSchema, request.body);
+    const actor = request.auth!.user;
+
+    const result = runIdempotent(
+      db,
+      { actorId: actor.id, operation: 'order.batch.delete', key, payload: input },
+      () => {
+        const now = nowIso();
+        const failures: Array<{ orderId: string; orderNo: string; reason: string }> = [];
+        const eligible: Array<ReturnType<typeof getOrderOrThrow>> = [];
+        for (const orderId of input.orderIds) {
+          const order = getOrderOrThrow(db, orderId);
+          const status = effectiveStatus(order);
+          if (status !== 'CANCELLED' && status !== 'COMPLETED') {
+            failures.push({ orderId, orderNo: order.order_no, reason: `当前状态为${ORDER_STATUS_LABELS[status]}，只能删除已撤销/已完成订单` });
+            continue;
+          }
+          eligible.push(order);
+        }
+        if (failures.length > 0) {
+          throw errors.conflict('批量删除失败：存在不满足条件的订单，未执行任何变更', { orders: failures });
+        }
+        for (const order of eligible) {
+          db.run('UPDATE orders SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL', now, now, order.id);
+          addTimeline(db, {
+            orderId: order.id,
+            eventType: 'ORDER_DELETED',
+            actor,
+            resourceType: 'ORDER',
+            resourceId: order.id,
+            payload: { orderNo: order.order_no, batch: true }
+          });
+          writeAudit(db, {
+            requestId: request.id,
+            actor,
+            action: 'ORDER_BATCH_DELETE',
+            resourceType: 'ORDER',
+            resourceId: order.id,
+            result: 'SUCCESS',
+            before: { status: order.status, cancelledAt: order.cancelled_at },
+            after: { deleted: true, batchSize: eligible.length }
+          });
+        }
+        return {
+          data: {
+            count: eligible.length,
+            orderIds: eligible.map((order) => order.id),
+            message: `已批量删除 ${eligible.length} 张订单`
+          },
+          businessId: null
+        };
+      }
+    );
+    reply.header('Idempotent-Replayed', String(result.replayed));
+    return ok(reply, request, result.data, result.replayed ? 200 : result.status);
+  });
+
   app.post('/orders/:id/cancel', admin, async (request, reply) => {
     const { id: orderId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
@@ -461,6 +520,9 @@ export async function registerOrderRoutes(app: FastifyInstance, ctx: AppContext)
         const order = getOrderOrThrow(db, id);
         if (order.cancelled_at) {
           throw errors.conflict('订单已撤销或已撤回，不能重复操作');
+        }
+        if (order.status === 'PENDING_PURCHASE') {
+          throw errors.invalidState('待采购订单请使用 12 小时撤销；超时后不能取消');
         }
         if (order.status === 'COMPLETED') {
           throw errors.invalidState('已完成订单不能撤回；如确需清理请使用删除');

@@ -6,7 +6,11 @@
 const MONEY_RE = /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/;
 
 export function parseMoneyToCents(input: string | number): number {
-  const raw = typeof input === 'number' ? input.toFixed(2) : input.trim();
+  // 数字入参也必须保留原始十进制精度：不能用 toFixed(2) 把 12.345 静默舍入成 12.35。
+  if (typeof input === 'number' && !Number.isFinite(input)) {
+    throw new Error('金额格式不合法，需为非负数字，最多两位小数');
+  }
+  const raw = typeof input === 'number' ? String(input) : input.trim();
   if (!MONEY_RE.test(raw)) {
     throw new Error('金额格式不合法，需为非负数字，最多两位小数');
   }

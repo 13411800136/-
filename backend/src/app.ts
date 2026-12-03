@@ -6,7 +6,7 @@ import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import { newId } from './common/crypto.js';
 import { AppError, toPublicError } from './common/errors.js';
-import { writeAudit } from './common/audit.js';
+import { safeWriteAudit } from './common/audit.js';
 import { ok } from './common/http.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
 import { registerMasterRoutes } from './modules/master/routes.js';
@@ -28,6 +28,7 @@ import { registerSearchRoutes } from './modules/search/routes.js';
 import { registerMessageRoutes } from './modules/messages/routes.js';
 import { registerFinanceRoutes } from './modules/finance/routes.js';
 import { registerArchiveRoutes } from './modules/archive/routes.js';
+import { registerSettingsRoutes } from './modules/settings/routes.js';
 import type { AppContext } from './common/types.js';
 import type { AppConfig } from './config.js';
 import type { AppDatabase } from './db/database.js';
@@ -87,7 +88,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       request.log.error({ err: error, requestId: request.id }, '请求处理失败');
     }
     if (request.url.startsWith('/api/') && request.auth && request.method !== 'GET' && request.method !== 'HEAD') {
-      writeAudit(db, {
+      safeWriteAudit(db, {
         requestId: request.id,
         actor: request.auth.user,
         action: `${request.method} ${request.routeOptions.url ?? request.url}`,
@@ -133,6 +134,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await registerMessageRoutes(api, ctx);
   await registerFinanceRoutes(api, ctx);
   await registerArchiveRoutes(api, ctx);
+  await registerSettingsRoutes(api, ctx);
   await registerSearchRoutes(api, ctx);
     },
     { prefix: '/api/v1' }

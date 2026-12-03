@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CircleDollarSign, Package, Search, UserRound, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CircleDollarSign, Factory, MessageSquare, Package, PackageCheck, Search, ShieldCheck, Truck, UserRound, X } from 'lucide-react';
 import { api } from '../lib/api';
 import type { OrderStatus } from '../lib/types';
+import { useAuth } from './AuthContext';
 
 interface SearchOrder {
   id: string;
@@ -45,15 +46,55 @@ interface SearchItem {
   href: string;
 }
 
-const QUICK_LINKS: SearchItem[] = [
+const ADMIN_QUICK_LINKS: SearchItem[] = [
   { key: 'quick-order-new', group: '快捷操作', title: '新建订单', meta: '创建一张新的客户订单', icon: ArrowRight, href: '/admin/orders/new' },
   { key: 'quick-orders', group: '快捷操作', title: '订单协同', meta: '查看订单列表与归档', icon: ArrowRight, href: '/admin/orders' },
   { key: 'quick-exceptions', group: '快捷操作', title: '现场异常', meta: '查看待处理的现场异常', icon: ArrowRight, href: '/admin/exceptions' },
   { key: 'quick-notifications', group: '快捷操作', title: '通知中心', meta: '查看未读通知', icon: ArrowRight, href: '/admin/notifications' }
 ];
 
+const ROLE_QUICK_LINKS: Record<string, SearchItem[]> = {
+  LOGISTICS: [
+    { key: 'quick-logistics', group: '快捷操作', title: '物流工作台', meta: '到货与发货登记', icon: Truck, href: '/tablet/logistics' },
+    { key: 'quick-exceptions', group: '快捷操作', title: '异常上报', meta: '上报并跟踪现场异常', icon: AlertTriangle, href: '/tablet/exceptions' },
+    { key: 'quick-messages', group: '快捷操作', title: '内部消息', meta: '与管理员和其他角色沟通', icon: MessageSquare, href: '/messages' }
+  ],
+  PRODUCTION: [
+    { key: 'quick-production', group: '快捷操作', title: '生产任务', meta: '查看本部门待反馈任务', icon: Factory, href: '/tablet/production' },
+    { key: 'quick-exceptions', group: '快捷操作', title: '异常上报', meta: '上报并跟踪现场异常', icon: AlertTriangle, href: '/tablet/exceptions' },
+    { key: 'quick-messages', group: '快捷操作', title: '内部消息', meta: '与管理员和其他角色沟通', icon: MessageSquare, href: '/messages' }
+  ],
+  QC: [
+    { key: 'quick-qc', group: '快捷操作', title: '质检队列', meta: '查看待检任务', icon: ShieldCheck, href: '/tablet/qc' },
+    { key: 'quick-exceptions', group: '快捷操作', title: '异常上报', meta: '上报并跟踪现场异常', icon: AlertTriangle, href: '/tablet/exceptions' },
+    { key: 'quick-messages', group: '快捷操作', title: '内部消息', meta: '与管理员和其他角色沟通', icon: MessageSquare, href: '/messages' }
+  ],
+  PACKING: [
+    { key: 'quick-packing', group: '快捷操作', title: '包装队列', meta: '查看待包装任务', icon: PackageCheck, href: '/tablet/packing' },
+    { key: 'quick-exceptions', group: '快捷操作', title: '异常上报', meta: '上报并跟踪现场异常', icon: AlertTriangle, href: '/tablet/exceptions' },
+    { key: 'quick-messages', group: '快捷操作', title: '内部消息', meta: '与管理员和其他角色沟通', icon: MessageSquare, href: '/messages' }
+  ]
+};
+
+const ROLE_WORKBENCH: Record<string, string> = {
+  LOGISTICS: '/tablet/logistics',
+  PRODUCTION: '/tablet/production',
+  QC: '/tablet/qc',
+  PACKING: '/tablet/packing'
+};
+
+const ROLE_SEARCH_HINT: Record<string, string> = {
+  LOGISTICS: '搜索本职责范围内的订单号、客户或产品',
+  PRODUCTION: '搜索本部门在产订单号、客户或产品',
+  QC: '搜索待质检订单号、客户或产品',
+  PACKING: '搜索待包装订单号、客户或产品'
+};
+
 export function GlobalSearch() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const role = user?.role ?? 'ADMIN';
+  const isAdmin = role === 'ADMIN';
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -122,8 +163,14 @@ export function GlobalSearch() {
   }, [query]);
 
   const items = useMemo<SearchItem[]>(() => {
-    if (!query.trim()) return QUICK_LINKS;
+    const quickLinks = isAdmin ? ADMIN_QUICK_LINKS : ROLE_QUICK_LINKS[role] ?? [];
+    if (!query.trim()) return quickLinks;
     if (!data) return [];
+    const orderHref = (order: SearchOrder) => {
+      if (isAdmin) return `/admin/orders/${order.id}`;
+      const workbench = ROLE_WORKBENCH[role] ?? '/';
+      return `${workbench}?order=${encodeURIComponent(order.orderNo)}`;
+    };
     const result: SearchItem[] = [];
     for (const order of data.orders) {
       result.push({
@@ -132,7 +179,7 @@ export function GlobalSearch() {
         title: order.orderNo,
         meta: [order.customerName, order.productName, order.statusLabel].filter(Boolean).join(' · '),
         icon: CircleDollarSign,
-        href: `/admin/orders/${order.id}`
+        href: orderHref(order)
       });
     }
     for (const customer of data.customers) {
@@ -156,7 +203,7 @@ export function GlobalSearch() {
       });
     }
     return result;
-  }, [data, query]);
+  }, [data, isAdmin, query, role]);
 
   const groups = useMemo(() => {
     const map = new Map<string, SearchItem[]>();
@@ -179,7 +226,7 @@ export function GlobalSearch() {
       go(items[active]);
       return;
     }
-    if (query.trim()) {
+    if (query.trim() && isAdmin) {
       close();
       navigate(`/admin/orders?keyword=${encodeURIComponent(query.trim())}`);
       setQuery('');
@@ -193,7 +240,7 @@ export function GlobalSearch() {
         <input
           ref={inputRef}
           value={query}
-          placeholder="搜索订单号、客户、产品"
+          placeholder={ROLE_SEARCH_HINT[role] ?? '搜索订单号、客户、产品'}
           aria-label="全局搜索"
           onChange={(event) => {
             setQuery(event.target.value);
@@ -274,22 +321,26 @@ export function GlobalSearch() {
           {query.trim() && !loading ? (
             <div className="global-search-footer">
               <span>找到 {data?.total ?? 0} 条结果</span>
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  navigate(`/admin/orders?keyword=${encodeURIComponent(query.trim())}`);
-                  setQuery('');
-                }}
-              >
-                在订单列表中查看全部
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    navigate(`/admin/orders?keyword=${encodeURIComponent(query.trim())}`);
+                    setQuery('');
+                  }}
+                >
+                  在订单列表中查看全部
+                </button>
+              ) : (
+                <span>结果限定在当前职责范围内</span>
+              )}
             </div>
           ) : null}
           {!query.trim() ? (
             <div className="global-search-footer">
               <span>Enter 打开 · Esc 关闭 · Ctrl K 聚焦</span>
-              <span>按订单号、客户或产品搜索</span>
+              <span>{isAdmin ? '按订单号、客户或产品搜索' : ROLE_SEARCH_HINT[role] ?? ''}</span>
             </div>
           ) : null}
         </div>

@@ -85,7 +85,11 @@ for (const item of manifest.attachments) {
     process.exit(1);
   }
 }
-if (counts.orders !== manifest.counts.orders || counts.attachments !== manifest.counts.attachments) {
+if (
+  counts.orders !== manifest.counts.orders ||
+  counts.orderItems !== manifest.counts.orderItems ||
+  counts.attachments !== manifest.counts.attachments
+) {
   console.error(`数量不一致：恢复 ${JSON.stringify(counts)}，manifest ${JSON.stringify(manifest.counts)}`);
   process.exit(1);
 }

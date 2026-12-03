@@ -305,6 +305,26 @@ export interface DashboardSummary {
     productKinds: number;
     productQuantity: number;
   };
+  monthly: {
+    salesCents: number;
+    purchaseCents: number;
+    orderCount: number;
+  };
+  salesTrend: Array<{ month: string; salesCents: number; purchaseCents: number }>;
+  inventoryAlerts: Array<{
+    type: 'PART' | 'PRODUCT';
+    name: string;
+    spec: string;
+    quantity: number;
+    threshold: number;
+  }>;
+  recentNotifications: Array<{
+    id: string;
+    title: string;
+    body: string;
+    createdAt: string;
+    readAt: string | null;
+  }>;
   recentOrders: Array<{
     id: string;
     orderNo: string;

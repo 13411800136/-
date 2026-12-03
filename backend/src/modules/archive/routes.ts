@@ -7,9 +7,11 @@ import { ok } from '../../common/http.js';
 import { nowIso } from '../../common/time.js';
 import { validate } from '../../common/validation.js';
 import type { AppContext } from '../../common/types.js';
+import { getArchiveDir } from '../settings/routes.js';
 import {
   isValidMonth,
   loadMonthlyCompletedOrders,
+  monthlyArchiveFilePaths,
   previousMonth,
   writeMonthlyArchive
 } from './service.js';
@@ -49,8 +51,10 @@ export async function registerArchiveRoutes(app: FastifyInstance, ctx: AppContex
       });
     }
 
-    // 月报始终覆盖为该月全量（含此前已归档），避免同月多次归档把旧行覆盖掉
-    const archive = await writeMonthlyArchive(db, config.archiveDir, month, allRows);
+    // 月报始终覆盖为该月全量（含此前已归档），避免同月多次归档把旧行覆盖掉；
+    // 归档目录以页面设置为准（app_settings），未设置时回落到启动配置。
+    const archiveDir = getArchiveDir(ctx);
+    const archive = await writeMonthlyArchive(db, archiveDir, month, allRows);
     if (rows.length === 0) {
       return ok(reply, request, {
         month,
@@ -107,9 +111,15 @@ export async function registerArchiveRoutes(app: FastifyInstance, ctx: AppContex
     const query = validate(archiveSchema, request.query);
     const month = query.month ?? previousMonth();
     const rows = loadMonthlyCompletedOrders(db, month);
+    // 预览同样使用当前生效的归档目录，返回即将生成的月报路径。
+    const archiveDir = getArchiveDir(ctx);
+    const { xlsxPath, csvPath } = monthlyArchiveFilePaths(archiveDir, month);
     return ok(reply, request, {
       month,
       count: rows.length,
+      archiveDir,
+      xlsxPath,
+      csvPath,
       rows: rows.map((row) => ({
         id: row.id,
         orderNo: row.order_no,

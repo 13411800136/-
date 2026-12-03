@@ -44,3 +44,10 @@ archives/
 
 # æ„å»ºä¸´æ—¶ç›®å½•ï¼ˆWindows æ€è½¯ä¼šé” esbuild ä¸´æ—¶æ–‡ä»¶ï¼‰
 .buildtmp/
+
+# ½»¸¶Ñ¹Ëõ°ü¡¢ÔÂ¶È¹éµµÓëÁÙÊ±ÆÀÉó½ØÍ¼
+factory-system-*.zip
+archives/
+review-shots*/
+diag-*.png
+.buildtmp/

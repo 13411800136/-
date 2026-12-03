@@ -11,6 +11,7 @@ import { nowIso } from '../../common/time.js';
 import { idParam, positiveInt, shortText, validate } from '../../common/validation.js';
 import type { AppContext } from '../../common/types.js';
 import {
+  assertOrderActive,
   assertOrderStatus,
   getOrderOrThrow,
   getPacking,
@@ -92,11 +93,12 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
       `SELECT o.id AS order_id, o.order_no, oi.product_name, oi.spec, oi.quantity AS ordered_qty, o.due_date,
               COALESCE((SELECT SUM(q.qualified_qty) FROM qc_records q
                         JOIN production_orders p ON p.id = q.production_order_id
-                        WHERE p.order_id = o.id AND q.decision = 'PASS'), 0) AS released_qty,
+                        WHERE p.order_id = o.id AND q.decision IS NOT NULL), 0) AS released_qty,
               COALESCE((SELECT SUM(r.quantity) FROM packing_records r WHERE r.order_id = o.id), 0) AS packed_qty
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id
        WHERE o.status = 'PACKING'
+         AND o.cancelled_at IS NULL AND o.deleted_at IS NULL
          AND COALESCE((SELECT SUM(r.quantity) FROM packing_records r WHERE r.order_id = o.id), 0) < oi.quantity
        ORDER BY o.due_date, o.created_at`
     );
@@ -161,6 +163,7 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
       { actorId: actor.id, operation: 'packing.record', key, payload: { orderId, ...input } },
       () => {
         const order = getOrderOrThrow(db, orderId);
+        assertOrderActive(order);
         if (order.status !== 'PACKING') throw errors.invalidState('订单不在包装中，不能提交包装记录');
         const item = getSingleItemOrThrow(db, orderId);
         const released = releasedQty(db, orderId);

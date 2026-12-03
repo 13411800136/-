@@ -1,0 +1,353 @@
+/* 看板交互 · 流程线轻量化 · 深色模式表面修正 */
+
+/* ---------- 销售趋势：跟踪导航 ---------- */
+
+.erp-trend-svg {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.erp-chart-guide {
+  stroke: var(--primary);
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.erp-chart-dot.is-hover {
+  fill: var(--primary);
+  stroke: var(--card);
+  stroke-width: 2.5;
+}
+
+.erp-chart-dot.is-purchase {
+  stroke: var(--warning);
+  fill: var(--warning);
+}
+
+.erp-chart-tooltip-bg {
+  fill: var(--card);
+  stroke: var(--line);
+  stroke-width: 1;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.16));
+}
+
+.erp-chart-tooltip-title {
+  fill: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.erp-chart-tooltip-row {
+  fill: var(--ink);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-chart-tooltip-dot.is-sales {
+  fill: var(--primary);
+}
+
+.erp-chart-tooltip-dot.is-purchase {
+  fill: var(--warning);
+}
+
+.erp-chart-hint {
+  margin: 2px 0 0;
+  color: var(--faint);
+  font-size: 10.5px;
+  text-align: right;
+}
+
+/* ---------- 订单执行情况：可交互环图 ---------- */
+
+.erp-donut-svg {
+  position: relative;
+  width: 152px;
+  height: 152px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+
+.erp-donut-svg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.erp-donut-label {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.erp-donut-total {
+  fill: var(--ink);
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-donut-hint {
+  fill: var(--faint);
+  font-size: 8.5px;
+}
+
+.erp-donut-seg {
+  fill: none;
+  opacity: 0.9;
+  cursor: pointer;
+  transition: stroke-width 0.18s ease, opacity 0.18s ease;
+}
+
+.erp-donut-seg.is-completed {
+  stroke: var(--primary);
+}
+
+.erp-donut-seg.is-active {
+  stroke: color-mix(in srgb, var(--primary) 45%, var(--warning));
+}
+
+.erp-donut-seg.is-pending {
+  stroke: var(--line-strong);
+}
+
+.erp-donut-seg.is-hover {
+  opacity: 1;
+}
+
+.erp-donut-seg:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 5px var(--primary));
+}
+
+.erp-donut-legend-row {
+  display: grid;
+  grid-template-columns: auto minmax(42px, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.erp-donut-legend-row:hover,
+.erp-donut-legend-row.is-hover {
+  background: var(--primary-bg);
+  color: var(--ink);
+}
+
+.erp-donut-legend-row strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-donut-legend-row small {
+  width: 30px;
+  color: var(--faint);
+  text-align: right;
+}
+
+.erp-donut-legend .erp-muted-line {
+  margin-top: 6px;
+}
+
+/* 环图分组的图例圆点 */
+
+.erp-dot-completed {
+  background: var(--primary);
+}
+
+.erp-dot-active {
+  background: color-mix(in srgb, var(--primary) 45%, var(--warning));
+}
+
+.erp-dot-pending {
+  background: var(--line-strong);
+}
+
+.erp-drill-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+/* ---------- 订单流程线：更淡的底色 ---------- */
+
+.process-rail {
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(420px 90px at 88% 0%, var(--primary-bg), transparent 70%),
+    color-mix(in srgb, var(--card) 72%, var(--paper-2));
+  color: var(--ink-2);
+  box-shadow: var(--shadow-card);
+}
+
+.process-rail-title {
+  color: var(--muted);
+}
+
+.process-rail-identity {
+  color: var(--faint);
+}
+
+.process-rail-identity strong {
+  color: var(--primary-active);
+}
+
+.process-step {
+  color: var(--ink-2);
+}
+
+.process-step:hover {
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  color: var(--ink);
+}
+
+.process-step.is-active {
+  background: var(--card);
+  color: var(--primary-active);
+  box-shadow: inset 0 0 0 1px var(--primary-border);
+}
+
+.process-no {
+  color: var(--faint);
+}
+
+.process-link {
+  border-top-color: var(--line-strong);
+}
+
+.process-step.is-disabled {
+  opacity: 0.4;
+}
+
+[data-theme='dark'] .process-rail {
+  border-color: #4a3c2e;
+  background:
+    radial-gradient(420px 90px at 88% 0%, rgba(208, 162, 115, 0.1), transparent 70%),
+    #362d24;
+  color: #e8d8c2;
+}
+
+[data-theme='dark'] .process-rail-title {
+  color: #c8b6a2;
+}
+
+[data-theme='dark'] .process-rail-identity {
+  color: #9c8874;
+}
+
+[data-theme='dark'] .process-rail-identity strong {
+  color: #dfb78e;
+}
+
+[data-theme='dark'] .process-step {
+  color: #e8d8c2;
+}
+
+[data-theme='dark'] .process-step:hover {
+  background: rgba(208, 162, 115, 0.12);
+  color: #fff4e4;
+}
+
+[data-theme='dark'] .process-step.is-active {
+  background: rgba(208, 162, 115, 0.16);
+  color: #fff8ef;
+  box-shadow: inset 0 0 0 1px rgba(214, 174, 126, 0.4);
+}
+
+[data-theme='dark'] .process-no {
+  color: #b08d68;
+}
+
+[data-theme='dark'] .process-link {
+  border-top-color: rgba(214, 174, 126, 0.35);
+}
+
+/* ---------- 深色模式：表格与筛选表面 ---------- */
+
+[data-theme='dark'] .data-table tbody tr:hover td,
+[data-theme='dark'] .data-table tbody tr.row-clickable:hover td,
+[data-theme='dark'] .order-table tbody tr:hover td {
+  background: #3a2f24;
+}
+
+[data-theme='dark'] .data-table tbody tr:has(input[type='checkbox']:checked) td {
+  background: #3a2f24;
+}
+
+[data-theme='dark'] .row-clickable:hover {
+  background: transparent;
+}
+
+[data-theme='dark'] .filter-search {
+  border-color: var(--line-strong);
+  background: var(--card-2);
+  color: var(--faint);
+}
+
+[data-theme='dark'] .filter-search .input,
+[data-theme='dark'] .filter-search input {
+  background: transparent;
+  color: var(--text);
+}
+
+[data-theme='dark'] .filter-search .input::placeholder,
+[data-theme='dark'] .filter-search input::placeholder {
+  color: var(--faint);
+}
+
+[data-theme='dark'] .global-search-input {
+  border-color: var(--line-strong);
+  background: var(--card-2);
+}
+
+[data-theme='dark'] .global-search-input input {
+  background: transparent;
+  color: var(--text);
+}
+
+[data-theme='dark'] .pagination-page:not(.is-current),
+[data-theme='dark'] .pagination button:not(.is-current) {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--muted);
+}
+
+[data-theme='dark'] .pagination-size select,
+[data-theme='dark'] .pagination-size .input {
+  border-color: var(--line-strong);
+  background-color: var(--card);
+  color: var(--text);
+}
+
+/* 深色下强调色对比 */
+
+[data-theme='dark'] .erp-up {
+  color: #a9c49a;
+}
+
+[data-theme='dark'] .erp-kpi-foot {
+  color: var(--muted);
+}
+
+/* 风格适配：硬边风格不显示虚线渐变流程线 */
+
+html[data-style='neo'] .erp-donut-svg,
+html[data-style='vibrant'] .erp-donut-svg,
+html[data-style='voxel'] .erp-donut-svg {
+  border-radius: 50%;
+}
+
+html[data-style='neo'] .erp-chart-tooltip-bg,
+html[data-style='vibrant'] .erp-chart-tooltip-bg {
+  filter: none;
+}

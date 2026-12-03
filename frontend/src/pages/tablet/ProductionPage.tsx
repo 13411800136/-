@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Factory, History, Lock, RefreshCw } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
 import { fmtDate, fmtDateTime, fmtMoney } from '../../lib/format';
-import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
+import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { ProductionTask } from '../../lib/types';
+import { OrderFocusBar } from '../../components/OrderFocusBar';
 import {
   Alert,
   Button,
@@ -26,6 +27,11 @@ export function ProductionPage() {
     []
   );
   const history = useAsync<{ tasks: ProductionTask[] }>(() => api.get('/tablet/production/history'), []);
+  const { orderFocus } = useOrderFocus();
+  const focusedTasks = useMemo(() => {
+    const list = tasks.data?.tasks ?? [];
+    return orderFocus ? list.filter((task) => task.orderNo === orderFocus) : list;
+  }, [orderFocus, tasks.data]);
   const refresh = () => {
     tasks.reload();
     history.reload();
@@ -44,11 +50,13 @@ export function ProductionPage() {
         }
       />
 
+      <OrderFocusBar />
+
       <div className="tablet-summary">
         <div>
           <Factory size={18} />
           <span>待反馈任务</span>
-          <strong>{tasks.data?.tasks.length ?? 0}</strong>
+          <strong>{focusedTasks.length}</strong>
         </div>
         <div>
           <History size={18} />
@@ -64,7 +72,7 @@ export function ProductionPage() {
 
       <Tabs
         items={[
-          { value: 'active', label: '我的任务', count: tasks.data?.tasks.length },
+          { value: 'active', label: '我的任务', count: focusedTasks.length },
           { value: 'history', label: '历史记录', count: history.data?.tasks.length }
         ]}
         value={tab}
@@ -76,11 +84,15 @@ export function ProductionPage() {
           <LoadingState rows={4} />
         ) : tasks.error && !tasks.data ? (
           <ErrorState error={tasks.error} onRetry={tasks.reload} />
-        ) : (tasks.data?.tasks.length ?? 0) === 0 ? (
-          <EmptyState title="本部门没有待处理任务" description="管理员下发生产后，任务会出现在这里。" icon={<Factory size={26} />} />
+        ) : focusedTasks.length === 0 ? (
+          <EmptyState
+            title={orderFocus ? '该订单当前没有本部门待处理任务' : '本部门没有待处理任务'}
+            description={orderFocus ? '可能已反馈完成或尚未下发到本部门，可清除定位查看全部任务。' : '管理员下发生产后，任务会出现在这里。'}
+            icon={<Factory size={26} />}
+          />
         ) : (
           <div className="tablet-grid">
-            {tasks.data!.tasks.map((task) => (
+            {focusedTasks.map((task) => (
               <article key={`${task.id}:${task.producedQty}`} className="tablet-task">
                 <header className="tablet-task-head">
                   <div>

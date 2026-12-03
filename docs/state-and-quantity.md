@@ -1,6 +1,6 @@
 # 状态、数量与金额口径
 
-版本：v1.4.0 / 2026-11-09
+版本：v1.9.0 / 2026-12-01
 关联：[PRD](../PRD-factory.md) · [API 合同](api-contract.md) · [数据字典](data-dictionary.md)
 
 ## 1. 订单主状态
@@ -10,6 +10,8 @@
 | `PENDING_PURCHASE` 待采购 | `PURCHASING` | 建立采购单 | 客户启用；一单一采购单；供应商/配件启用 |
 | `PURCHASING` 采购中 | `IN_PRODUCTION` | 下发生产 | 采购全部到货（累计=采购量）；任务数量可拆分，累计分配≤订单量；部门/人员有效 |
 | `PENDING_PURCHASE` 待采购 | `CANCELLED`（派生） | 管理员 12h 内撤销 | 无采购单；创建时间≤12h；原因必填；`cancelled_at` 留痕 |
+| 任意进行中（非待采购/非完成） | `CANCELLED`（派生） | 管理员撤回 | 非 `PENDING_PURCHASE`、非 `COMPLETED`；原因必填；`withdrawn_at` 留痕；下游队列/写入拒绝 |
+| `CANCELLED` / `COMPLETED` | 标记删除 | 管理员删除 | 仅已撤销/已撤回/已完成；`deleted_at` 软删除，审计与时间线保留 |
 | `IN_PRODUCTION` 生产中 | `IN_PRODUCTION` | 新增生产任务 | 任务累计分配仍小于订单量；部门有效 |
 | `IN_PRODUCTION` 生产中 | `PENDING_QC` | 下发质检 | 全部任务反馈完成；任务总量覆盖订单量 |
 | `PENDING_QC` 待质检 | `QC_DONE` | 管理员处置 | 所有记录已处置；合格量累计 ≥ 应交量 |
@@ -17,7 +19,7 @@
 | `QC_DONE` 质检已放行 | `PACKING` | 下发包装 | 放行量 > 已包装量 |
 | `PACKING` 包装中 | `SHIPPING` | 管理员确认发货 | 已包装量 ≥ 订单应交数量 |
 | `SHIPPING` 待发货 | `COMPLETED` | 物流发货 | 本次数量 ≤ min(已包装−已发, 应交−已发)；累计=应交 |
-| `COMPLETED` 已完成 | 无正常下一态 | — | 正常新增动作拒绝；撤销 F 未启用 |
+| `COMPLETED` 已完成 | 无正常下一态 | — | 正常新增动作拒绝；v1.7 用户追加撤回/删除按单独流程处理，不计入 M |
 
 M 没有 `PARTIAL_ARRIVED`、返工回流、混合批次等 F 状态。状态是摘要，具体动作以 `/orders/:id/operation-summary` 的 `allowedActions` 和数量为准；前端不根据中文文案推断。
 
@@ -28,7 +30,7 @@ M 没有 `PARTIAL_ARRIVED`、返工回流、混合批次等 F 状态。状态是
 | 订单应交 `ordered` | `order_items.quantity` | 单明细 |
 | 采购量 `purchased` | `purchase_items.quantity` | 可与订单量不同；PRD 说明物料计划依据 |
 | 到货量 `arrived` | `SUM(arrival_records.quantity)` | 累计不得超过 `purchased` |
-| 任务量 `taskQuantity` | `production_orders.quantity` | M 必须等于 `ordered` |
+| 任务量 `taskQuantity` | `production_orders.quantity` | 正常任务累计≤订单量；返工/报废补产上限=订单量+已判不合格量 |
 | 完成量 `produced` | `SUM(production_feedbacks.quantity)` | 累计不得超过任务量 |
 | 检验量 `inspected` | `qc_records.inspected_qty` | M 必须等于 `produced` |
 | 合格量 `qualified` | `qc_records.qualified_qty` | 合格 + 不合格 = 检验量 |
@@ -110,7 +112,7 @@ M 没有 `PARTIAL_ARRIVED`、返工回流、混合批次等 F 状态。状态是
 | SHIPPING | 发货 | 发货累计=应交 | SHIPMENT_RECORDED |
 | COMPLETED | 完成 | 状态 COMPLETED | ORDER_COMPLETED |
 
-时间线只显示实际发生的事件；不是前端点亮的流程图。v1.2 的撤销仅管理员对 12h 内待采购订单执行，写入 `ORDER_CANCELLED`；其他撤销/删除入口仍不启用。
+时间线只显示实际发生的事件；不是前端点亮的流程图。v1.2 的撤销仅管理员对 12h 内待采购订单执行，写入 `ORDER_CANCELLED`；v1.7 的撤回/删除见下节，均为用户追加扩展，不计入 M。
 
 ## 8. 拒绝示例（可复现）
 
@@ -118,7 +120,7 @@ M 没有 `PARTIAL_ARRIVED`、返工回流、混合批次等 F 状态。状态是
 | --- | --- |
 | 到货 120 后再到货 1（采购 120） | 409 `QUANTITY_EXCEEDED`，累计仍 120 |
 | 生产任务 100，反馈 99 后再反馈 2 | 409，累计仍 99 |
-| 质检 100 件录 99 合格 + 2 不合格 | 400（数量不守恒）或 409（部分合格 F 未启用） |
+| 质检 100 件录 99 合格 + 2 不合格 | 400（数量不守恒）或 409（部分合格/混合处置未支持） |
 | 未 PASS 就让包装录入 | 409 `INVALID_STATE` |
 | 放行 100、已包 100，再包 1 | 409，累计仍 100 |
 | 已发 60/100，再发 41 | 409，累计仍 60 |
@@ -128,5 +130,5 @@ M 没有 `PARTIAL_ARRIVED`、返工回流、混合批次等 F 状态。状态是
 
 ## 撤回与删除（v1.7.0）
 
-- 撤回：进行中订单（非已完成/已撤销）由管理员撤回，原因必填；写 `withdrawn_at`、`withdraw_reason`，并置 `cancelled_at`。
+- 撤回：仅进行中订单（非待采购、非已完成、非已撤销）由管理员撤回，原因必填；写 `withdrawn_at`、`withdraw_reason`，并置 `cancelled_at`；撤回后所有现场队列与录入接口拒绝继续作业。
 - 删除：仅已撤销/已撤回或已完成订单可删除；写 `deleted_at`，列表、看板、流水、归档查询均隐藏，详情返回 404；审计与时间线保留。

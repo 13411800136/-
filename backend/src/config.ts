@@ -98,6 +98,17 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     backupDir: resolvePath(process.env.BACKUP_DIR, 'backups'),
     archiveDir: resolvePath(process.env.ARCHIVE_DIR, 'archives')
   };
+  if (config.nodeEnv === 'production') {
+    if (config.demoMode) {
+      throw new Error('生产环境必须设置 DEMO_MODE=false，拒绝开放演示账号入口');
+    }
+    if (config.authPepper === 'replace-with-at-least-32-random-characters') {
+      throw new Error('生产环境必须替换 AUTH_PEPPER 占位值，不能使用配置模板默认值');
+    }
+    if (!config.cookieSecure) {
+      throw new Error('生产环境必须设置 COOKIE_SECURE=true（HTTPS 部署）');
+    }
+  }
   mkdirSync(dirname(config.databasePath), { recursive: true });
   mkdirSync(config.uploadDir, { recursive: true });
   return { ...config, ...overrides };

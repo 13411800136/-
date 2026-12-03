@@ -38,6 +38,35 @@ const CATEGORY_LABELS: Record<string, string> = {
   OTHER: '其他'
 };
 
+/**
+ * 现场人员只能对当前职责范围内的订单上报异常。
+ * 与 /tablet/order-options 使用同一组状态边界，避免“下拉里没有、接口却能写”。
+ */
+function isOrderInScope(
+  db: AppContext['db'],
+  actor: { role: string; departmentId: string | null },
+  orderId: string
+): boolean {
+  const order = db.get<{ status: string; cancelled_at: string | null }>(
+    'SELECT status, cancelled_at FROM orders WHERE id = ? AND deleted_at IS NULL',
+    orderId
+  );
+  if (!order || order.cancelled_at) return false;
+  if (actor.role === 'PRODUCTION') {
+    return Boolean(
+      db.get<{ id: string }>(
+        'SELECT id FROM production_orders WHERE order_id = ? AND department_id = ? LIMIT 1',
+        orderId,
+        actor.departmentId
+      )
+    );
+  }
+  if (actor.role === 'LOGISTICS') return ['PURCHASING', 'SHIPPING'].includes(order.status);
+  if (actor.role === 'QC') return order.status === 'PENDING_QC';
+  if (actor.role === 'PACKING') return order.status === 'PACKING';
+  return false;
+}
+
 export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { db, config } = ctx;
   const authenticate = createAuthenticate(db, config);
@@ -52,7 +81,7 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
          FROM production_orders p
          JOIN orders o ON o.id = p.order_id
          JOIN order_items oi ON oi.id = p.order_item_id
-         WHERE p.department_id = ? AND o.status <> 'COMPLETED' AND o.deleted_at IS NULL
+         WHERE p.department_id = ? AND o.status <> 'COMPLETED' AND o.deleted_at IS NULL AND o.cancelled_at IS NULL
          ORDER BY o.created_at DESC`,
         actor.departmentId
       );
@@ -60,20 +89,20 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
       rows = db.all(
         `SELECT o.id, o.order_no, oi.product_name, o.status
          FROM orders o JOIN order_items oi ON oi.order_id = o.id
-         WHERE o.status IN ('PURCHASING', 'SHIPPING') AND o.deleted_at IS NULL
+         WHERE o.status IN ('PURCHASING', 'SHIPPING') AND o.deleted_at IS NULL AND o.cancelled_at IS NULL
          ORDER BY o.created_at DESC`
       );
     } else if (actor.role === 'QC') {
       rows = db.all(
         `SELECT o.id, o.order_no, oi.product_name, o.status
          FROM orders o JOIN order_items oi ON oi.order_id = o.id
-         WHERE o.status = 'PENDING_QC' AND o.deleted_at IS NULL ORDER BY o.created_at DESC`
+         WHERE o.status = 'PENDING_QC' AND o.deleted_at IS NULL AND o.cancelled_at IS NULL ORDER BY o.created_at DESC`
       );
     } else if (actor.role === 'PACKING') {
       rows = db.all(
         `SELECT o.id, o.order_no, oi.product_name, o.status
          FROM orders o JOIN order_items oi ON oi.order_id = o.id
-         WHERE o.status = 'PACKING' AND o.deleted_at IS NULL ORDER BY o.created_at DESC`
+         WHERE o.status = 'PACKING' AND o.deleted_at IS NULL AND o.cancelled_at IS NULL ORDER BY o.created_at DESC`
       );
     }
     return ok(reply, request, { items: rows });
@@ -84,6 +113,9 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
     const actor = request.auth!.user;
     if (actor.role === 'ADMIN') throw errors.forbidden('现场异常由现场角色上报，管理员负责查看');
     const order = getOrderOrThrow(db, input.orderId);
+    if (!isOrderInScope(db, actor, order.id)) {
+      throw errors.notFoundOrForbidden('订单不存在或不在当前职责范围内');
+    }
     if (input.productionOrderId) {
       const task = db.get<{ id: string; order_id: string; department_id: string }>(
         'SELECT id, order_id, department_id FROM production_orders WHERE id = ?',

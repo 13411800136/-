@@ -233,7 +233,7 @@ export function OrderDetailPage() {
               撤销订单
             </Button>
           ) : null}
-          {!summary.canCancel && order.status !== 'COMPLETED' && order.status !== 'CANCELLED' ? (
+          {!summary.canCancel && order.status !== 'PENDING_PURCHASE' && order.status !== 'COMPLETED' && order.status !== 'CANCELLED' ? (
             <Button
               variant="secondary"
               size="sm"

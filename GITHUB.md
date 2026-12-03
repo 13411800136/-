@@ -1,16 +1,16 @@
 # GitHub 上传准备
 
-本文只记录上传前的检查和命令；**没有远程地址时不会自动推送**。当前项目版本为 `v1.3.0`，默认分支 `master`，上传时可改为 `main`。
+本文只记录上传前的检查和命令；**没有远程地址时不会自动推送**。当前项目版本为 `v1.9.0`，默认分支 `master`，上传时可改为 `main`。若未实际推送 v1.9.0，请只交付 `factory-system-v1.9.0.zip`，不要引用旧提交号。
 
 ## 1. 上传前必须确认
 
 | 检查 | 命令/位置 | 期望 |
 | --- | --- | --- |
 | 工作区干净 | `git status --short` | 没有未提交文件 |
-| 提交与标签 | `git log -1 --oneline`、`git tag --list` | 有 `v1.3.0` 标签 |
+| 提交与标签 | `git log -1 --oneline`、`git tag --list` | 有 `v1.9.0` 标签或说明只交付 zip |
 | 无运行数据 | `git ls-files` | 不出现 `data/`、`backups/`、`uploads/`、`node_modules/`、`dist/` |
 | 无真实秘密 | 仓库搜索 `AUTH_PEPPER`、`auth-secret`、`C:\\Users` | 只有占位值或代码里的变量名 |
-| 测试 | `npm run typecheck && npm run test && npm run build` | 类型通过、44/44、构建成功 |
+| 测试 | `npm run typecheck && npm run test && npm run build` | 类型通过、69/69、构建成功 |
 | 演示数据 | `.env.example`、`backend/src/db/seed.ts` | 只有合成账号；密码仅用于本机演示 |
 | 许可 | 仓库根目录 | 尚未添加 `LICENSE`；公开前由作者决定许可证 |
 
@@ -32,7 +32,7 @@ git log -1 --oneline
 git tag --list
 
 # 2) 打版本标签（如果还没有）
-git tag -a v1.3.0 -m "厂序 FactoryFlow v1.3.0"
+git tag -a v1.9.0 -m "厂序 FactoryFlow v1.9.0"
 
 # 3) 关联远程；把 <你的账号>/<仓库名> 换成实际值
 git remote add origin https://github.com/<你的账号>/<仓库名>.git
@@ -42,7 +42,7 @@ git branch -M main
 
 # 5) 首次推送分支和标签
 git push -u origin main
-git push origin v1.3.0
+git push origin v1.9.0
 ```
 
 如果远程已经存在且是空仓库，`git push -u origin main` 即可；如果远程有历史，先 `git fetch origin`、比较差异，不要直接强推。
@@ -78,8 +78,8 @@ npm start
 
 - 仓库：<https://github.com/13411800136/->
 - 远程仓库原本只有占位 README（`5af57be`）；已合并两边历史并保留项目说明。
-- `main` 已推送，最新提交 `3488e48`；`v1.3.0` 标签已推送。
-- GitHub Actions `CI`：run #1（`5adf563`）与 run #2（`3488e48`）均为 **success**。
+- 历史记录（v1.3.0）：`main` 曾推送提交 `3488e48`；`v1.3.0` 标签已推送。
+- 历史 GitHub Actions：run #1（`5adf563`）与 run #2（`3488e48`）均为 **success**；v1.9.0 若推送，需重新查看本次 CI run。
 - 仓库当前为 Public；根目录没有 `LICENSE`，公开状态由作者决定。
 - 没有上传运行数据库、附件、`.env` 或 `.auth-secret`。
 - E2E 未放入 CI（需要浏览器），仍按 README 在本机执行。

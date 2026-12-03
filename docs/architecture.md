@@ -1,6 +1,6 @@
 # 架构说明：厂序 FactoryFlow
 
-版本/基线：v1.4.0 / 2026-11-09
+版本/基线：v1.9.0 / 2026-12-01
 关联：[PRD](../PRD-factory.md) · [接口合同](api-contract.md) · [数据字典](data-dictionary.md) · [状态与数量](state-and-quantity.md)
 
 ## 1. 系统上下文
@@ -37,15 +37,17 @@
 | `modules/auth` | 登录、登出、me、演示账号 | 会话 |
 | `modules/master` | 客户/供应商/配件/部门/员工 | 基础数据 |
 | `modules/orders` | 建单、列表、详情、汇总、利润、阶段、时间线 | 订单聚合 |
-| `modules/search` | 全局搜索订单/客户/配件（只读，不含价格） | 跨模块检索 |
+| `modules/search` | 全局搜索：管理员搜订单/客户/配件；现场角色按职责范围只搜订单（只读，不含价格） | 跨模块检索 |
 | `modules/purchases` | 采购单、到货登记、到货查询 | 采购/到货 |
 | `modules/production` | 生产下发、现场任务、反馈、单价开关 | 生产 |
-| `modules/qc` | 质检下发、队列、录入、管理员 PASS | 质检 |
+| `modules/qc` | 质检下发、队列、录入、管理员 PASS/REWORK/SCRAP（部分实现） | 质检 |
 | `modules/packing` | 包装下发、队列、包装录入、汇总 | 包装 |
 | `modules/shipping` | 物流队列、确认发货、发货登记、历史与汇总 | 发货 |
 | `modules/inventory` | 配件/成品台账、原子调整、流水 | 库存 |
-| `modules/attachments` | PDF 上传/列表/下载、类型与大小校验 | 附件 |
-| `modules/exports` | 订单 xlsx（筛选、鉴权、空表头） | 文件 |
+| `modules/attachments` | PDF/PNG/JPG 上传/列表/下载、类型与大小校验 | 附件 |
+| `modules/exports` | 订单/库存 xlsx（筛选、鉴权、空表头） | 文件 |
+| `modules/finance` | 订单流水实时汇总（销售额/采购/生产/利润） | 财务 |
+| `modules/archive` | 按月归档已完成订单（xlsx/csv + archived_at） | 归档 |
 | `modules/notifications` | 未读、已读、全部已读 | 通知 |
 | `modules/dashboard` | 状态、生产、利润、临期、库存汇总 | 看板 |
 | `modules/exceptions` | 现场异常上报/查看、订单选项 | 异常 |

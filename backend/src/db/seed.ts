@@ -683,13 +683,17 @@ if (isMainModule()) {
     process.exit(1);
   }
   const config = loadConfig();
+  if (config.nodeEnv === 'production' && process.env.ALLOW_DEMO_SEED !== 'yes') {
+    throw new Error('生产环境拒绝执行演示种子；如确需初始化演示数据，请显式设置 ALLOW_DEMO_SEED=yes');
+  }
   const db = new AppDatabase(config.databasePath);
   try {
     // 允许在全新数据库上直接执行 setup。
     migrate(db);
     seedDatabase(db, {
       includeDemoOrders: !process.argv.includes('--no-orders'),
-      authPepper: config.authPepper
+      authPepper: config.authPepper,
+      demoPassword: config.demoPassword
     });
     console.log('合成演示数据已就绪（重复执行不会清空或重复插入订单）。');
     console.log('演示账号：admin / logistics / prod / prod2 / qc / pack；密码见 README。');

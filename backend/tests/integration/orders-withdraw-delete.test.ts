@@ -35,8 +35,21 @@ async function createOrder(tag: string): Promise<string> {
   return created.json().data.id;
 }
 
+async function moveToPurchasing(orderId: string, tag: string): Promise<void> {
+  const purchase = await call(
+    env.app,
+    admin,
+    'POST',
+    `/orders/${orderId}/purchase-orders`,
+    { supplierId: ids.supplierId, item: { partId: ids.partId, quantity: 2, unitPrice: '1.00' } },
+    key(`purchase-${tag}`)
+  );
+  assert.equal(purchase.statusCode, 201, purchase.body);
+}
+
 test('订单撤回：进行中订单可撤回并留痕，不能重复撤回', async () => {
   const orderId = await createOrder('withdraw');
+  await moveToPurchasing(orderId, 'withdraw');
   const withdraw = await call(
     env.app,
     admin,
@@ -88,7 +101,7 @@ test('订单删除：只能删除已撤销或已完成订单，删除后列表�
   const blocked = await call(env.app, admin, 'DELETE', `/orders/${orderId}`, undefined, key('delete-blocked'));
   assert.equal(blocked.statusCode, 409, blocked.body);
 
-  await call(env.app, admin, 'POST', `/orders/${orderId}/withdraw`, { reason: '删除前撤回' }, key('delete-withdraw'));
+  await call(env.app, admin, 'POST', `/orders/${orderId}/cancel`, { reason: '删除前撤销' }, key('delete-cancel'));
 
   const removed = await call(env.app, admin, 'DELETE', `/orders/${orderId}`, undefined, key('delete-ok'));
   assert.equal(removed.statusCode, 200, removed.body);
@@ -115,7 +128,7 @@ test('已删除订单不计入看板与订单流水', async () => {
   const beforeTotal = before.json().data.totalOrders;
 
   const orderId = await createOrder('dashboard');
-  await call(env.app, admin, 'POST', `/orders/${orderId}/withdraw`, { reason: '统计验证' }, key('stats-withdraw'));
+  await call(env.app, admin, 'POST', `/orders/${orderId}/cancel`, { reason: '统计验证' }, key('stats-cancel'));
   await call(env.app, admin, 'DELETE', `/orders/${orderId}`, undefined, key('stats-delete'));
 
   const afterSummary = await call(env.app, admin, 'GET', '/dashboard/summary');

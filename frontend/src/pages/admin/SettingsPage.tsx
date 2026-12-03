@@ -1,0 +1,221 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Archive,
+  CheckCircle2,
+  Copy,
+  Database,
+  FolderCog,
+  FolderOpen,
+  HardDrive,
+  RefreshCw,
+  ShieldAlert,
+  Upload
+} from 'lucide-react';
+import { api, errorMessage } from '../../lib/api';
+import { fmtDateTime } from '../../lib/format';
+import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
+import { Button, Card, ErrorState, Field, LoadingState, PageHeader, SectionTitle, useToast } from '../../components/ui';
+import '../../styles/settings.css';
+
+interface ArchiveFile {
+  name: string;
+  size: number;
+  updatedAt: string;
+}
+
+interface StorageInfo {
+  databasePath: string;
+  uploadDir: string;
+  archiveDir: string;
+  backupDir: string;
+  publicDir: string;
+  migrationsDir: string;
+  archiveDirSource: 'setting' | 'env';
+  archiveDirWritable: boolean;
+  archiveFiles: ArchiveFile[];
+}
+
+const PATH_ITEMS: Array<{ key: keyof Pick<StorageInfo, 'databasePath' | 'uploadDir' | 'backupDir' | 'publicDir' | 'migrationsDir'>; label: string; note: string; icon: typeof Database }> = [
+  { key: 'databasePath', label: '业务数据库', note: 'SQLite 单文件，订单、客户、库存、审计都在这里', icon: Database },
+  { key: 'uploadDir', label: '附件目录', note: '订单 PDF / 图片等上传文件', icon: Upload },
+  { key: 'backupDir', label: '备份目录', note: '备份脚本的运行输出位置', icon: ShieldAlert },
+  { key: 'publicDir', label: '前端构建产物', note: '由后端静态托管，发布时替换', icon: HardDrive },
+  { key: 'migrationsDir', label: '数据库迁移', note: '启动时按文件名顺序执行，只增不改', icon: FolderCog }
+];
+
+function fmtSize(bytes: number): string {
+  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
+}
+
+export function SettingsPage() {
+  useDocumentTitle('系统设置');
+  const toast = useToast();
+  const navigate = useNavigate();
+  const storage = useAsync<StorageInfo>(() => api.get('/settings/storage'), []);
+  const [archiveDir, setArchiveDir] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { key, renew } = useIntentKey('settings-storage-');
+
+  useEffect(() => {
+    if (storage.data) setArchiveDir(storage.data.archiveDir);
+  }, [storage.data]);
+
+  const copy = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success('已复制路径', value);
+    } catch {
+      toast.error('复制失败', '浏览器未授权剪贴板，请手动选择路径复制。');
+    }
+  };
+
+  const save = async () => {
+    setError(null);
+    if (!archiveDir.trim()) return setError('归档目录不能为空');
+    setSaving(true);
+    try {
+      const next = await api.patch<StorageInfo>('/settings/storage', { archiveDir: archiveDir.trim() }, key);
+      storage.setData?.(next);
+      renew();
+      toast.success('归档目录已更新', next.archiveDir);
+      storage.reload();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (storage.loading && !storage.data) {
+    return (
+      <div className="stack-lg">
+        <LoadingState rows={5} />
+      </div>
+    );
+  }
+  if (storage.error && !storage.data) {
+    return <ErrorState error={storage.error} onRetry={storage.reload} />;
+  }
+  const data = storage.data;
+  if (!data) return null;
+
+  return (
+    <div className="stack-lg settings-page">
+      <PageHeader
+        title="系统设置"
+        description="查看所有数据存放路径，并切换已完成订单的月度归档目录。路径修改后立即生效，不需要重启服务。"
+        actions={
+          <Button variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void storage.reload()}>
+            刷新
+          </Button>
+        }
+      />
+
+      <Card>
+        <SectionTitle title="数据位置" hint="由启动配置与项目根目录决定；生产环境建议指向仓库外的持久化磁盘。" />
+        <div className="storage-path-list">
+          {PATH_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const value = data[item.key];
+            return (
+              <div key={item.key} className="storage-path-row">
+                <span className="storage-path-icon">
+                  <Icon size={16} />
+                </span>
+                <div className="storage-path-copy">
+                  <strong>{item.label}</strong>
+                  <small>{item.note}</small>
+                  <code>{value}</code>
+                </div>
+                <button type="button" className="icon-button" onClick={() => void copy(value)} aria-label={`复制${item.label}路径`} title="复制路径">
+                  <Copy size={14} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card>
+        <SectionTitle
+          title="归档目录"
+          hint="完成订单按月归档时，Excel / CSV 会写入该目录。可以改到任意可写文件夹，切换后立即生效。"
+          action={
+            <span className={`storage-source${data.archiveDirSource === 'setting' ? ' is-custom' : ''}`}>
+              {data.archiveDirSource === 'setting' ? '已自定义' : '来自环境配置'}
+            </span>
+          }
+        />
+        <div className="archive-editor">
+          <Field label="当前归档目录" hint="绝对路径或相对项目根目录的路径，例如 D:\\factory-archives 或 archives/2026。">
+            <div className="archive-input-row">
+              <span className="archive-input-icon">
+                <FolderOpen size={15} />
+              </span>
+              <input value={archiveDir} onChange={(event) => setArchiveDir(event.target.value)} spellCheck={false} />
+              <Button loading={saving} onClick={() => void save()} icon={<FolderCog size={15} />}>
+                保存并切换
+              </Button>
+            </div>
+          </Field>
+          <div className={`archive-status${data.archiveDirWritable ? ' is-ok' : ' is-bad'}`}>
+            <CheckCircle2 size={15} />
+            {data.archiveDirWritable ? '目录可写，归档任务会写入这里' : '目录不可写，请检查磁盘或权限后再保存'}
+          </div>
+          {error ? <p className="field-error">{error}</p> : null}
+          <div className="archive-actions">
+            <Button variant="secondary" icon={<Archive size={15} />} onClick={() => navigate('/admin/orders?archive=1')}>
+              前往订单归档
+            </Button>
+            <span className="muted-note">归档文件不会随数据库备份自动复制；如需异地保存，请同步该目录。</span>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <SectionTitle title="归档文件" hint={`当前目录共 ${data.archiveFiles.length} 个文件，最多显示 100 个。`} />
+        {data.archiveFiles.length === 0 ? (
+          <p className="muted-note">目录暂时为空，归档一个月份后会生成文件。</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>文件名</th>
+                  <th>大小</th>
+                  <th>更新时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.archiveFiles.map((file) => (
+                  <tr key={file.name}>
+                    <td>
+                      <code className="archive-file-name">{file.name}</code>
+                    </td>
+                    <td className="num">{fmtSize(file.size)}</td>
+                    <td>{fmtDateTime(file.updatedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <SectionTitle title="运维提示" hint="以下操作仍然通过命令行执行，避免在浏览器里误删数据。" />
+        <ul className="settings-tips">
+          <li>数据库、附件和归档目录都应当放在仓库之外，或在部署时挂载到持久化磁盘。</li>
+          <li>备份：<code>npm run backup</code>；恢复：<code>npm run restore -- &lt;备份目录&gt;</code>。</li>
+          <li>归档目录切换只影响之后生成的归档文件，旧文件仍留在原目录。</li>
+          <li>修改数据库路径需要改 <code>.env</code> 并重启服务；本页暂不支持在线迁移数据库。</li>
+          <li>当前数据库为单文件 SQLite；完整路径见上方「业务数据库」。</li>
+        </ul>
+      </Card>
+    </div>
+  );
+}

@@ -14,6 +14,7 @@ import {
   MessageSquare,
   PackageCheck,
   ScrollText,
+  Settings,
   ShieldCheck,
   Truck,
   Users,
@@ -21,6 +22,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { GlobalSearch } from './GlobalSearch';
+import { ProcessRail } from '../components/ProcessRail';
+import { AppearanceMenu } from '../components/AppearanceMenu';
 import { Button, Modal, RoleBadge } from '../components/ui';
 import { api } from '../lib/api';
 import { initials } from '../lib/format';
@@ -41,7 +44,8 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/admin/exceptions', label: '现场异常', icon: AlertTriangle },
   { to: '/messages', label: '内部消息', icon: MessageSquare },
   { to: '/admin/notifications', label: '通知中心', icon: Bell },
-  { to: '/admin/audit', label: '审计日志', icon: ScrollText }
+  { to: '/admin/audit', label: '审计日志', icon: ScrollText },
+  { to: '/admin/settings', label: '系统设置', icon: Settings }
 ];
 
 const ROLE_NAV: Record<string, NavItem[]> = {
@@ -77,6 +81,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/admin\/exceptions$/, '现场异常'],
   [/^\/admin\/notifications$/, '通知中心'],
   [/^\/admin\/audit$/, '审计日志'],
+  [/^\/admin\/settings$/, '系统设置'],
   [/^\/messages$/, '内部消息'],
   [/^\/admin$/, '业务看板'],
   [/^\/tablet\/logistics$/, '物流工作台'],
@@ -216,8 +221,11 @@ export function AppShell() {
           <span className="avatar">{initials(user.displayName)}</span>
           <div className="sidebar-user-copy">
             <strong>{user.displayName}</strong>
-            <span>
-              {user.role === 'ADMIN' ? '系统管理员' : user.departmentName ?? '现场人员'} · <RoleBadge role={user.role} />
+            <span className="sidebar-user-meta">
+              <span className="sidebar-user-dept">
+                {user.role === 'ADMIN' ? '系统管理员' : user.departmentName ?? '现场人员'}
+              </span>
+              <RoleBadge role={user.role} />
             </span>
           </div>
           <button type="button" className="icon-button icon-button-dark" onClick={() => setLogoutOpen(true)} aria-label="退出登录" title="退出登录">
@@ -238,8 +246,9 @@ export function AppShell() {
               <strong>{title}</strong>
             </div>
           </div>
-          {user.role === 'ADMIN' ? <GlobalSearch /> : null}
+          <GlobalSearch />
           <div className="topbar-right">
+            <AppearanceMenu />
             <span className="topbar-date">
               {new Intl.DateTimeFormat('zh-CN', {
                 timeZone: 'Asia/Shanghai',
@@ -258,10 +267,11 @@ export function AppShell() {
           </div>
         </header>
         <main className="page-content">
+          {/^\/admin\/orders\/(?!new$)[^/]+$/.test(location.pathname) || location.pathname === '/messages' ? null : <ProcessRail />}
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>厂序 FactoryFlow · v1.9.0</span>
+          <span>厂序 FactoryFlow · v1.11.0</span>
           <span>业务时区 Asia/Shanghai · 仅合成演示数据</span>
         </footer>
       </div>

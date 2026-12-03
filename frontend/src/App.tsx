@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, Link } from 'react-router-dom';
 import { AuthProvider, homeForRole, useAuth } from './app/AuthContext';
+import { ThemeProvider } from './app/ThemeContext';
 import { GuestRoute, ProtectedRoute } from './app/ProtectedRoute';
 import { AppShell } from './app/AppShell';
 import { ToastProvider } from './components/Toast';
@@ -20,6 +21,7 @@ import { QcPage } from './pages/tablet/QcPage';
 import { PackingPage } from './pages/tablet/PackingPage';
 import { TabletExceptionsPage } from './pages/tablet/ExceptionsPage';
 import { MessagesPage } from './pages/MessagesPage';
+import { SettingsPage } from './pages/admin/SettingsPage';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -41,7 +43,7 @@ function NotFound() {
 
 export function App() {
   return (
-    <>
+    <ThemeProvider>
       <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
@@ -131,6 +133,14 @@ export function App() {
                 }
               />
               <Route
+                path="/admin/settings"
+                element={
+                  <ProtectedRoute roles={['ADMIN']}>
+                    <SettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/admin/exceptions"
                 element={
                   <ProtectedRoute roles={['ADMIN']}>
@@ -195,6 +205,6 @@ export function App() {
       </AuthProvider>
 
       </BrowserRouter>
-    </>
+    </ThemeProvider>
   );
 }

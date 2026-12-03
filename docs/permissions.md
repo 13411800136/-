@@ -1,6 +1,6 @@
 # 权限与字段可见性
 
-版本：v1.4.0 / 2026-11-09
+版本：v1.9.0 / 2026-12-01
 
 权限由**后端**执行：路由角色守卫 + 服务层对象/部门校验 + 输出字段裁剪 + 文件鉴权。前端 `ProtectedRoute` 与隐藏按钮只是交互辅助，不能作为授权依据。
 
@@ -24,6 +24,8 @@
 | 异常上报 | 否（查看/处理） | 自己职责 | 自己部门任务 | 自己职责 | 自己职责 |
 | 内部消息 | 可发给所有启用账号；可收所有角色消息 | 可发给管理员/其他角色 | 可发给管理员/其他角色 | 可发给管理员/其他角色 | 可发给管理员/其他角色 |
 | 撤销订单 | 仅 ADMIN；待采购且创建≤12h；已采购/超时拒绝 | 否 | 否 | 否 | 否 |
+| 撤回进行中订单 | 仅 ADMIN；待采购订单不适用（请用 12h 撤销）；采购中/生产中/质检/包装/发货可撤回并留痕 | 否 | 否 | 否 | 否 |
+| 删除订单 | 仅 ADMIN；仅已撤销/已撤回/已完成；标记删除，审计保留 | 否 | 否 | 否 | 否 |
 | 批量确认发货 | 仅 ADMIN；PACKING 且包装足量 | 否 | 否 | 否 | 否 |
 | 部门管理 | 仅 ADMIN 可新增 | 否 | 否 | 否 | 否 |
 | 审计检索 | 是（只读） | 否 | 否 | 否 | 否 |
@@ -49,10 +51,10 @@
 | 库存导出 | 仅 ADMIN；xlsx 文件 | `exports/routes.ts` |
 | 订单流水 | 仅 ADMIN；只读实时汇总 | `finance/routes.ts` |
 | 订单归档 | 仅 ADMIN；写月报文件并标记 archived_at | `archive/routes.ts` |
-| 订单撤回/删除 | 仅 ADMIN；撤回进行中订单、标记删除已撤销/已完成订单 | `orders/routes.ts` |
+| 订单撤回/删除 | 仅 ADMIN；撤回进行中订单、标记删除已撤销/已撤回/已完成订单 | `orders/routes.ts` |
 | 异常处理 | 仅 ADMIN；受理、解决并通知上报人 | `exceptions/routes.ts` |
 | 通知批量操作 | 仅 ADMIN；批量删除/批量已读，只能操作自己的通知 | `notifications/routes.ts` |
-| 全局搜索 | 仅 ADMIN；只返回定位字段，不含价格、利润与联系方式以外的敏感信息 | `search/routes.ts` |
+| 全局搜索 | 已认证；ADMIN 可搜全部订单/客户/配件，现场角色只搜职责范围内当前可处理订单且客户/配件为空；只返回定位字段，不含价格、利润 | `search/routes.ts` |
 | 通知删除 | 仅 ADMIN 且只能删除自己的通知 | `notifications/routes.ts` |
 | 附件 | 管理员；订单必须存在；下载按附件 ID + 存储键，不暴露本地路径 | `attachments/routes.ts` |
 | 订单导出 | 管理员；筛选条件由服务端重新执行 | `exports/routes.ts` |
@@ -98,6 +100,6 @@
 | 现场角色导出/下载附件 | 403 | `export-attachment.test.ts` |
 | 管理员删除审计/异常处置 | 409 | `notifications-dashboard.test.ts` |
 | 生产单价开关前后 | 关闭无 `unitPrice`，开启后 `1.20` | `order-flow.test.ts` |
-| 修改订单状态/删除订单 | 409，无修改 | `auth.test.ts` |
+| 修改订单状态/删除订单 | 通用 PATCH 409；删除仅限已撤销/已完成并标记删除 | `auth.test.ts`、`orders-withdraw-delete.test.ts` |
 
 浏览器侧用管理员与五个现场账号实际切换验证，见 [E2E 截图](../tests/evidence/e2e/) 与 [测试记录](../tests/reports/2026-11-03-acceptance.md)。

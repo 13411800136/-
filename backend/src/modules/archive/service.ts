@@ -129,6 +129,17 @@ function rowCells(row: MonthlyArchiveRow): (string | number)[] {
   ];
 }
 
+/** 月报文件名固定为 `<month>-已完成订单.xlsx/.csv`；预览与写入共用，避免两处规则漂移。 */
+export function monthlyArchiveFilePaths(
+  archiveDir: string,
+  month: string
+): { xlsxPath: string; csvPath: string } {
+  return {
+    xlsxPath: join(archiveDir, `${month}-已完成订单.xlsx`),
+    csvPath: join(archiveDir, `${month}-已完成订单.csv`)
+  };
+}
+
 export async function writeMonthlyArchive(
   db: AppDatabase,
   archiveDir: string,
@@ -219,7 +230,7 @@ export async function writeMonthlyArchive(
 
   sheet.views = [{ state: 'frozen', ySplit: 3 }];
 
-  const xlsxPath = join(archiveDir, `${month}-已完成订单.xlsx`);
+  const { xlsxPath, csvPath } = monthlyArchiveFilePaths(archiveDir, month);
   const buffer = await workbook.xlsx.writeBuffer();
   writeFileSync(xlsxPath, Buffer.from(buffer));
 
@@ -239,7 +250,6 @@ export async function writeMonthlyArchive(
       formatCents(totals.sales), formatCents(totals.purchase), formatCents(totals.production),
       formatCents(profit.profitCents), profit.marginPercent, '', ''].join(',')
   );
-  const csvPath = join(archiveDir, `${month}-已完成订单.csv`);
   writeFileSync(csvPath, `\uFEFF${csvLines.join('\n')}\n`, 'utf8');
 
   return {

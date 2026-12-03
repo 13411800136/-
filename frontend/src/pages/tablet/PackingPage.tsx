@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, PackageCheck, RefreshCw } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
 import { fmtDate, fmtDateTime } from '../../lib/format';
-import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
+import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { PackingHistoryItem, PackingTask } from '../../lib/types';
+import { OrderFocusBar } from '../../components/OrderFocusBar';
 import {
   Alert,
   Button,
@@ -23,6 +24,11 @@ export function PackingPage() {
   const [tab, setTab] = useState<'queue' | 'history'>('queue');
   const queue = useAsync<{ tasks: PackingTask[] }>(() => api.get('/tablet/packing/queue'), []);
   const history = useAsync<{ items: PackingHistoryItem[] }>(() => api.get('/tablet/packing/history'), []);
+  const { orderFocus } = useOrderFocus();
+  const focusedTasks = useMemo(() => {
+    const list = queue.data?.tasks ?? [];
+    return orderFocus ? list.filter((task) => task.orderNo === orderFocus) : list;
+  }, [orderFocus, queue.data]);
   const refreshAll = () => {
     queue.reload();
     history.reload();
@@ -41,11 +47,13 @@ export function PackingPage() {
         }
       />
 
+      <OrderFocusBar />
+
       <div className="tablet-summary">
         <div>
           <PackageCheck size={18} />
           <span>待包装订单</span>
-          <strong>{queue.data?.tasks.length ?? 0}</strong>
+          <strong>{focusedTasks.length}</strong>
         </div>
         <div>
           <span>可包装来源</span>
@@ -59,7 +67,7 @@ export function PackingPage() {
 
       <Tabs
         items={[
-          { value: 'queue', label: '待包装队列', count: queue.data?.tasks.length },
+          { value: 'queue', label: '待包装队列', count: focusedTasks.length },
           { value: 'history', label: '历史记录', count: history.data?.items.length }
         ]}
         value={tab}
@@ -71,11 +79,15 @@ export function PackingPage() {
           <LoadingState rows={4} />
         ) : queue.error && !queue.data ? (
           <ErrorState error={queue.error} onRetry={queue.reload} />
-        ) : (queue.data?.tasks.length ?? 0) === 0 ? (
-          <EmptyState title="没有待包装任务" description="管理员下发包装后，任务会出现在这里。" icon={<PackageCheck size={26} />} />
+        ) : focusedTasks.length === 0 ? (
+          <EmptyState
+            title={orderFocus ? '该订单当前没有待包装任务' : '没有待包装任务'}
+            description={orderFocus ? '可能尚未放行或已完成包装，可清除定位查看全部队列。' : '管理员下发包装后，任务会出现在这里。'}
+            icon={<PackageCheck size={26} />}
+          />
         ) : (
         <div className="tablet-grid">
-          {queue.data!.tasks.map((task) => (
+          {focusedTasks.map((task) => (
             <article key={`${task.orderId}:${task.packedQty}`} className="tablet-task">
               <header className="tablet-task-head">
                 <div>

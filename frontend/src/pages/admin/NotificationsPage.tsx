@@ -173,7 +173,7 @@ export function NotificationsPage() {
             已选择 <strong>{selected.length}</strong> 条通知
           </span>
           <Button size="sm" variant="secondary" loading={batching} onClick={() => void batch('read')}>
-            批量标为已读
+            批量完成（标为已读）
           </Button>
           <Button size="sm" variant="danger" loading={batching} onClick={() => void batch('delete')}>
             批量删除

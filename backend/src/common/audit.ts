@@ -47,27 +47,35 @@ export interface AuditInput {
   detail?: string | null;
 }
 
-/** 审计写入不抛错影响主流程；失败时输出到服务日志。 */
+/**
+ * 审计写入是业务事务的一部分：失败时向上抛出，让业务一起回滚。
+ * 仅错误处理器使用 safeWriteAudit，避免“审计失败再次触发错误处理”的递归。
+ */
 export function writeAudit(db: AppDatabase, input: AuditInput): void {
+  db.run(
+    `INSERT INTO audit_logs(id, request_id, actor_id, actor_name, action, resource_type, resource_id,
+                            result, error_code, before_json, after_json, detail, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    newId(),
+    input.requestId,
+    input.actor?.id ?? null,
+    input.actor?.displayName ?? '未认证',
+    input.action,
+    input.resourceType,
+    input.resourceId ?? null,
+    input.result,
+    input.errorCode ?? null,
+    serialize(input.before),
+    serialize(input.after),
+    input.detail ? input.detail.slice(0, 500) : null,
+    nowIso()
+  );
+}
+
+/** 错误处理路径的兜底审计：失败只记日志，不能反过来影响原始错误响应。 */
+export function safeWriteAudit(db: AppDatabase, input: AuditInput): void {
   try {
-    db.run(
-      `INSERT INTO audit_logs(id, request_id, actor_id, actor_name, action, resource_type, resource_id,
-                              result, error_code, before_json, after_json, detail, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      newId(),
-      input.requestId,
-      input.actor?.id ?? null,
-      input.actor?.displayName ?? '未认证',
-      input.action,
-      input.resourceType,
-      input.resourceId ?? null,
-      input.result,
-      input.errorCode ?? null,
-      serialize(input.before),
-      serialize(input.after),
-      input.detail ? input.detail.slice(0, 500) : null,
-      nowIso()
-    );
+    writeAudit(db, input);
   } catch (error) {
     console.error('[audit] 写入审计失败', error);
   }

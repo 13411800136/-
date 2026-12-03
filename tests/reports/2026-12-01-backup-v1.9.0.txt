@@ -1,0 +1,64 @@
+﻿{
+  "ok": true,
+  "outDir": "C:\\Users\\33562\\AppData\\Local\\Temp\\factoryflow-v190-audit-20261201\\backups\\audit-v190-attachment",
+  "manifest": {
+    "format": "factoryflow-backup-v1",
+    "createdAt": "2026-12-01T12:59:21.463Z",
+    "businessTimeZone": "Asia/Shanghai",
+    "source": {
+      "database": "data\\clean-v190.db",
+      "uploads": "data\\clean-v190-uploads"
+    },
+    "database": {
+      "file": "factory.db",
+      "size": 434176,
+      "sha256": "4ad429671678ce125e9609c182414815edbcd5b508748449caab572f1c671377"
+    },
+    "migrations": [
+      {
+        "version": "001_init.sql",
+        "checksum": "2694f115d46780e31b300d20c7e825d29d50890060a958f2ff7c203ef9a48603",
+        "applied_at": "2026-12-01T12:23:59.346Z"
+      },
+      {
+        "version": "002_internal_messages.sql",
+        "checksum": "7645048b92f414dad8a81c5db0296c24bd0013a614db7c16d3d6ee453f156cc0",
+        "applied_at": "2026-12-01T12:23:59.349Z"
+      },
+      {
+        "version": "003_orders_customers_batch.sql",
+        "checksum": "84458ea30bbdb7e67ed74cf411e313ccf1317f9f046b82c19cd63f99e5b026f7",
+        "applied_at": "2026-12-01T12:23:59.351Z"
+      },
+      {
+        "version": "004_orders_archive.sql",
+        "checksum": "7d80d1e0a1ffde4ac3b2562c1b08aceb87ed90076ed1d94af2fc88a3611f7c9b",
+        "applied_at": "2026-12-01T12:23:59.352Z"
+      },
+      {
+        "version": "005_orders_withdraw_exception_flow.sql",
+        "checksum": "5065c8ba7e896037cd135b663dcdf65d1e7fba24a586751ae72559a162f9db11",
+        "applied_at": "2026-12-01T12:23:59.355Z"
+      },
+      {
+        "version": "006_notifications_soft_delete.sql",
+        "checksum": "e9f02620320ff648f7797dc97fd1930eb42f065b70e74624c016f39a88c69109",
+        "applied_at": "2026-12-01T12:23:59.356Z"
+      }
+    ],
+    "counts": {
+      "users": 6,
+      "orders": 4,
+      "orderItems": 4,
+      "attachments": 1
+    },
+    "attachments": [
+      {
+        "name": "ab61ac25-3436-4e22-a6dd-b04b3e4ad7ae.pdf",
+        "size": 69,
+        "sha256": "cfa3181c1ee36e8bce5e39f84959f4558ea7ba32c0e4539a8ab3c8ce8c716ec6"
+      }
+    ]
+  }
+}
+

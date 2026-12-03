@@ -55,7 +55,9 @@ export function OrdersPage() {
   const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [batching, setBatching] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { key: batchKey, renew: renewBatchKey } = useIntentKey('batch-ship-');
+  const { key: deleteKey, renew: renewDeleteKey } = useIntentKey('batch-delete-');
 
   useEffect(() => {
     setSelected([]);
@@ -95,10 +97,13 @@ export function OrdersPage() {
   const exportXlsx = async () => {
     setExporting(true);
     try {
+      const params = new URLSearchParams();
+      if (status) params.set('status', status);
+      if (keyword) params.set('keyword', keyword);
+      if (showArchived) params.set('archived', '1');
+      const queryString = params.toString();
       const { blob, filename } = await api.download(
-        `/exports/orders.xlsx${status ? `?status=${encodeURIComponent(status)}` : ''}${
-          keyword ? `${status ? '&' : '?'}keyword=${encodeURIComponent(keyword)}` : ''
-        }`
+        `/exports/orders.xlsx${queryString ? `?${queryString}` : ''}`
       );
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -155,8 +160,13 @@ export function OrdersPage() {
   const items = data?.items ?? [];
   const pagination = data?.pagination;
   const hasFilter = Boolean(status || keyword);
-  const selectableItems = items.filter((order) => order.status === 'PACKING');
+  const selectableItems = items;
   const selectedSet = new Set(selected);
+  const selectedItems = items.filter((order) => selectedSet.has(order.id));
+  const packingSelected = selectedItems.filter((order) => order.status === 'PACKING');
+  const deletableSelected = selectedItems.filter(
+    (order) => order.status === 'CANCELLED' || order.status === 'COMPLETED'
+  );
 
   const toggleSelected = (orderId: string) => {
     setSelected((current) =>
@@ -176,12 +186,12 @@ export function OrdersPage() {
   };
 
   const batchConfirmShipment = async () => {
-    if (selected.length === 0) return;
+    if (packingSelected.length === 0) return;
     setBatching(true);
     try {
       const result = await api.post<{ count: number; message: string }>(
         '/orders/batch/confirm-shipment',
-        { orderIds: selected },
+        { orderIds: packingSelected.map((order) => order.id) },
         batchKey
       );
       toast.success('批量确认发货成功', result.message);
@@ -192,6 +202,26 @@ export function OrdersPage() {
       toast.error('批量确认发货失败', errorMessage(reason));
     } finally {
       setBatching(false);
+    }
+  };
+
+  const batchDelete = async () => {
+    if (deletableSelected.length === 0) return;
+    setDeleting(true);
+    try {
+      const result = await api.post<{ count: number; message: string }>(
+        '/orders/batch/delete',
+        { orderIds: deletableSelected.map((order) => order.id) },
+        deleteKey
+      );
+      toast.success('批量删除成功', result.message);
+      setSelected([]);
+      renewDeleteKey();
+      reload();
+    } catch (reason) {
+      toast.error('批量删除失败', errorMessage(reason));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -275,10 +305,30 @@ export function OrdersPage() {
       {selected.length > 0 ? (
         <div className="batch-bar">
           <span>
-            已选择 <strong>{selected.length}</strong> 张包装中的订单
+            已选择 <strong>{selected.length}</strong> 张订单
+            <small className="batch-hint">
+              可完成 {packingSelected.length} · 可删除 {deletableSelected.length}
+            </small>
           </span>
-          <Button size="sm" variant="dark" loading={batching} onClick={() => void batchConfirmShipment()}>
-            批量确认发货
+          <Button
+            size="sm"
+            variant="dark"
+            loading={batching}
+            disabled={packingSelected.length === 0}
+            title={packingSelected.length === 0 ? '所选订单中没有包装完成、可确认发货的订单' : undefined}
+            onClick={() => void batchConfirmShipment()}
+          >
+            批量完成（确认发货）
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            loading={deleting}
+            disabled={deletableSelected.length === 0}
+            title={deletableSelected.length === 0 ? '只能删除已撤销或已完成订单' : undefined}
+            onClick={() => void batchDelete()}
+          >
+            批量删除
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
             清空选择
@@ -315,7 +365,7 @@ export function OrdersPage() {
                   <th className="check-col">
                     <input
                       type="checkbox"
-                      aria-label="全选可批量确认发货的订单"
+                      aria-label="全选当前页订单"
                       checked={selectableItems.length > 0 && selectableItems.every((order) => selectedSet.has(order.id))}
                       onChange={toggleAll}
                       disabled={selectableItems.length === 0}
@@ -341,7 +391,6 @@ export function OrdersPage() {
                           type="checkbox"
                           aria-label={`选择订单 ${order.orderNo}`}
                           checked={selectedSet.has(order.id)}
-                          disabled={order.status !== 'PACKING'}
                           onChange={() => toggleSelected(order.id)}
                         />
                       </td>

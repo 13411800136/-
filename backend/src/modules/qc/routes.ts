@@ -11,6 +11,7 @@ import { nowIso } from '../../common/time.js';
 import { idParam, nonNegativeInt, positiveInt, shortText, validate } from '../../common/validation.js';
 import type { AppContext } from '../../common/types.js';
 import {
+  assertOrderActive,
   assertOrderStatus,
   getOrderOrThrow,
   getProductions,
@@ -128,6 +129,7 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
        JOIN departments d ON d.id = p.department_id
        LEFT JOIN qc_records q ON q.production_order_id = p.id
        WHERE o.status = 'PENDING_QC' AND q.id IS NULL
+         AND o.cancelled_at IS NULL AND o.deleted_at IS NULL
        ORDER BY o.due_date, o.created_at`
     );
     return ok(reply, request, {
@@ -172,6 +174,7 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
        JOIN order_items oi ON oi.id = p.order_item_id
        JOIN users i ON i.id = q.inspector_id
        LEFT JOIN users d ON d.id = q.decided_by
+       WHERE o.cancelled_at IS NULL AND o.deleted_at IS NULL
        ORDER BY q.created_at DESC, q.id DESC LIMIT 100`
     );
     return ok(reply, request, {
@@ -214,14 +217,20 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
           quantity: number;
           produced_qty: number;
           order_status: string;
+          cancelled_at: string | null;
+          deleted_at: string | null;
         }>(
           `SELECT p.id, p.order_id, p.quantity, o.status AS order_status,
+                  o.cancelled_at, o.deleted_at,
                   (SELECT COALESCE(SUM(f.quantity), 0) FROM production_feedbacks f
                    WHERE f.production_order_id = p.id) AS produced_qty
            FROM production_orders p JOIN orders o ON o.id = p.order_id WHERE p.id = ?`,
           taskId
         );
         if (!task) throw errors.notFound('生产任务不存在');
+        if (task.cancelled_at || task.deleted_at) {
+          throw errors.invalidState('订单已撤销或已删除，不能继续录入质检');
+        }
         if (task.order_status !== 'PENDING_QC') throw errors.invalidState('订单不在待质检状态');
         const existing = db.get<{ id: string }>('SELECT id FROM qc_records WHERE production_order_id = ?', taskId);
         if (existing) throw errors.conflict('该生产任务已录入质检结果');
@@ -320,9 +329,11 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
       qualified_qty: number;
       unqualified_qty: number;
       order_status: string;
+      cancelled_at: string | null;
+      deleted_at: string | null;
     }>(
       `SELECT q.id, q.production_order_id, p.order_id, q.decision, q.qualified_qty, q.unqualified_qty,
-              o.status AS order_status
+              o.status AS order_status, o.cancelled_at, o.deleted_at
        FROM qc_records q
        JOIN production_orders p ON p.id = q.production_order_id
        JOIN orders o ON o.id = p.order_id
@@ -330,6 +341,9 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
       qcId
     );
     if (!qc) throw errors.notFound('质检记录不存在');
+    if (qc.cancelled_at || qc.deleted_at) {
+      throw errors.invalidState('订单已撤销或已删除，不能继续处置质检');
+    }
     if (qc.decision !== null) {
       const replayReleased = db.get<{ qty: number | null }>(
         `SELECT COALESCE(SUM(q.qualified_qty), 0) AS qty
@@ -379,11 +393,14 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
         const noPendingDecision = allRecords.every((record) => record.decision !== null);
 
         let nextStatus: 'QC_DONE' | 'PENDING_QC' | 'IN_PRODUCTION';
-        if (input.decision === 'PASS') {
-          // 全部记录已处置，且放行量覆盖应交量，才算质检完成；返工/报废记录不再阻塞
-          nextStatus = noPendingDecision && releasedQty >= itemQty ? 'QC_DONE' : 'PENDING_QC';
+        if (!noPendingDecision) {
+          // 还有其他质检记录未处置：保持待质检，允许继续处置，避免把未决策记录锁死。
+          nextStatus = 'PENDING_QC';
+        } else if (releasedQty >= itemQty) {
+          // 所有记录已处置且合格放行量覆盖应交量，质检完成。
+          nextStatus = 'QC_DONE';
         } else {
-          // 返工/报废：退回生产，由管理员补产或返工后再次送检
+          // 放行量不足（返工/报废或部分合格）：退回生产，由管理员补产后再复检。
           nextStatus = 'IN_PRODUCTION';
         }
         db.run('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?', nextStatus, now, qc.order_id);

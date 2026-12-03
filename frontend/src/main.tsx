@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles/global.css';
 import './styles/design.css';
+import './styles/dashboard-extra.css';
+import './styles/style-presets.css';
+import './styles/chat.css';
+import './styles/settings.css';
+import './styles/finish-fixes.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

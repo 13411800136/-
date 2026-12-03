@@ -11,7 +11,9 @@ import { nowIso } from '../../common/time.js';
 import { idParam, positiveInt, shortText, validate } from '../../common/validation.js';
 import type { AppContext } from '../../common/types.js';
 import {
+  assertOrderActive,
   assertOrderStatus,
+  effectiveStatus,
   getOrderOrThrow,
   getPacking,
   getShipments,
@@ -51,6 +53,7 @@ export async function registerShippingRoutes(app: FastifyInstance, ctx: AppConte
        JOIN purchase_orders po ON po.order_id = o.id
        JOIN purchase_items pi ON pi.purchase_order_id = po.id
        WHERE o.status = 'PURCHASING'
+         AND o.cancelled_at IS NULL AND o.deleted_at IS NULL
          AND COALESCE((SELECT SUM(a.quantity) FROM arrival_records a
                        WHERE a.purchase_item_id = pi.id), 0) < pi.quantity
        ORDER BY o.due_date, o.created_at`
@@ -71,6 +74,7 @@ export async function registerShippingRoutes(app: FastifyInstance, ctx: AppConte
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id
        WHERE o.status = 'SHIPPING'
+         AND o.cancelled_at IS NULL AND o.deleted_at IS NULL
        ORDER BY o.due_date, o.created_at`
     );
     return ok(reply, request, {
@@ -231,6 +235,7 @@ export async function registerShippingRoutes(app: FastifyInstance, ctx: AppConte
       { actorId: actor.id, operation: 'shipment.record', key, payload: { orderId, ...input } },
       () => {
         const order = getOrderOrThrow(db, orderId);
+        assertOrderActive(order);
         if (order.status !== 'SHIPPING') throw errors.invalidState('订单不在待发货状态，不能登记发货');
         const item = getSingleItemOrThrow(db, orderId);
         const packed = getPacking(db, orderId).reduce((sum, row) => sum + row.quantity, 0);
@@ -328,7 +333,7 @@ export async function registerShippingRoutes(app: FastifyInstance, ctx: AppConte
     const packed = getPacking(db, id).reduce((sum, row) => sum + row.quantity, 0);
     const shipped = getShipments(db, id).reduce((sum, row) => sum + row.quantity, 0);
     return ok(reply, request, {
-      status: order.status,
+      status: effectiveStatus(order),
       orderedQty: item.quantity,
       packedQty: packed,
       shippedQty: shipped,

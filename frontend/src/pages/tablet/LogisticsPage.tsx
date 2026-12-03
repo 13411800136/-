@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, PackageCheck, RefreshCw, Send, Truck } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
 import { fmtDate, fmtDateTime } from '../../lib/format';
-import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
+import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { LogisticsHistory, LogisticsQueue } from '../../lib/types';
+import { OrderFocusBar } from '../../components/OrderFocusBar';
 import {
   Alert,
   Button,
@@ -23,7 +24,25 @@ export function LogisticsPage() {
   const [tab, setTab] = useState<'arrivals' | 'shipments' | 'history'>('arrivals');
   const queue = useAsync<LogisticsQueue>(() => api.get('/tablet/logistics/queue'), []);
   const history = useAsync<LogisticsHistory>(() => api.get('/tablet/logistics/history'), []);
+  const { orderFocus } = useOrderFocus();
   const data = queue.data;
+  const focusedArrivals = useMemo(() => {
+    const list = data?.arrivals ?? [];
+    return orderFocus ? list.filter((row) => row.orderNo === orderFocus) : list;
+  }, [data, orderFocus]);
+  const focusedShipments = useMemo(() => {
+    const list = data?.shipments ?? [];
+    return orderFocus ? list.filter((row) => row.orderNo === orderFocus) : list;
+  }, [data, orderFocus]);
+
+  useEffect(() => {
+    if (!orderFocus || !data) return;
+    const inArrivals = data.arrivals.some((row) => row.orderNo === orderFocus);
+    const inShipments = data.shipments.some((row) => row.orderNo === orderFocus);
+    if (!inArrivals && inShipments) setTab('shipments');
+    else if (inArrivals && !inShipments) setTab('arrivals');
+  }, [data, orderFocus]);
+
   const refreshAll = () => {
     queue.reload();
     history.reload();
@@ -42,16 +61,18 @@ export function LogisticsPage() {
         }
       />
 
+      <OrderFocusBar />
+
       <div className="tablet-summary">
         <div>
           <Truck size={18} />
           <span>待到货</span>
-          <strong>{data?.arrivals.length ?? 0}</strong>
+          <strong>{focusedArrivals.length}</strong>
         </div>
         <div>
           <Send size={18} />
           <span>待发货</span>
-          <strong>{data?.shipments.length ?? 0}</strong>
+          <strong>{focusedShipments.length}</strong>
         </div>
         <div>
           <span>业务时区</span>
@@ -61,8 +82,8 @@ export function LogisticsPage() {
 
       <Tabs
         items={[
-          { value: 'arrivals', label: '到货登记', count: data?.arrivals.length },
-          { value: 'shipments', label: '发货登记', count: data?.shipments.length },
+          { value: 'arrivals', label: '到货登记', count: focusedArrivals.length },
+          { value: 'shipments', label: '发货登记', count: focusedShipments.length },
           {
             value: 'history',
             label: '历史记录',
@@ -78,11 +99,15 @@ export function LogisticsPage() {
       ) : queue.error && !data ? (
         <ErrorState error={queue.error} onRetry={queue.reload} />
       ) : tab === 'arrivals' ? (
-        (data?.arrivals.length ?? 0) === 0 ? (
-          <EmptyState title="没有待登记的到货" description="采购单建立后，到货任务会出现在这里。" icon={<Truck size={26} />} />
+        focusedArrivals.length === 0 ? (
+          <EmptyState
+            title={orderFocus ? '该订单当前没有待登记的到货' : '没有待登记的到货'}
+            description={orderFocus ? '该订单可能已到齐或还在采购中，可清除定位查看全部队列。' : '采购单建立后，到货任务会出现在这里。'}
+            icon={<Truck size={26} />}
+          />
         ) : (
           <div className="tablet-grid">
-            {data!.arrivals.map((arrival) => (
+            {focusedArrivals.map((arrival) => (
               <article key={`${arrival.purchaseItemId}:${arrival.arrivedQty}`} className="tablet-task">
                 <header className="tablet-task-head">
                   <div>
@@ -121,11 +146,15 @@ export function LogisticsPage() {
           </div>
         )
       ) : tab === 'shipments' ? (
-        (data?.shipments.length ?? 0) === 0 ? (
-          <EmptyState title="没有待发货任务" description="管理员确认发货后，任务会出现在这里。" icon={<Send size={26} />} />
+        focusedShipments.length === 0 ? (
+          <EmptyState
+            title={orderFocus ? '该订单当前没有待发货任务' : '没有待发货任务'}
+            description={orderFocus ? '该订单可能还未包装完成或已发货，可清除定位查看全部队列。' : '管理员确认发货后，任务会出现在这里。'}
+            icon={<Send size={26} />}
+          />
         ) : (
         <div className="tablet-grid">
-          {data!.shipments.map((shipment) => (
+          {focusedShipments.map((shipment) => (
             <article key={`${shipment.orderId}:${shipment.shippedQty}`} className="tablet-task">
               <header className="tablet-task-head">
                 <div>

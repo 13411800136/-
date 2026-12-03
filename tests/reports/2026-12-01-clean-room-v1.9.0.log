@@ -1,0 +1,26 @@
+﻿
+> factory-collab-system@1.9.0 setup
+> npm run migrate && npm run seed
+
+
+> factory-collab-system@1.9.0 migrate
+> npm run migrate -w backend
+
+
+> @factory/backend@1.9.0 migrate
+> tsx src/db/migrate.ts
+
+将创建数据库：C:\Users\33562\AppData\Local\Temp\factoryflow-v190-audit-20261201\data\clean-v190.db
+已应用 6 个迁移：001_init.sql, 002_internal_messages.sql, 003_orders_customers_batch.sql, 004_orders_archive.sql, 005_orders_withdraw_exception_flow.sql, 006_notifications_soft_delete.sql
+数据库位置：C:\Users\33562\AppData\Local\Temp\factoryflow-v190-audit-20261201\data\clean-v190.db
+
+> factory-collab-system@1.9.0 seed
+> npm run seed -w backend -- --yes
+
+
+> @factory/backend@1.9.0 seed
+> tsx src/db/seed.ts --yes
+
+合成演示数据已就绪（重复执行不会清空或重复插入订单）。
+演示账号：admin / logistics / prod / prod2 / qc / pack；密码见 README。
+

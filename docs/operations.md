@@ -1,6 +1,6 @@
 # 运行与维护手册
 
-版本：v1.4.0 / 2026-11-09
+版本：v1.10.0 / 2026-12-02
 README 是入口；本文件记录较长的运维细节。
 
 ## 1. 安装与初始化
@@ -30,7 +30,7 @@ npm start
 
 ### 归档目录
 
-- `ARCHIVE_DIR`（默认 `archives/`）：已完成订单月报写入位置。本机演示在 `.env` 指向 `C:\\Users\\33562\\Desktop\\personalproduct\\考核文件\\过去订单`。
+- `ARCHIVE_DIR`（默认 `archives/`）：已完成订单月报写入位置。请按本机情况在 `.env` 配置相对路径或占位路径，不要把作者本机绝对路径写入模板。
 - 归档文件：`YYYY-MM-已完成订单.xlsx` 与同名 `.csv`；重复归档同月会覆盖同名文件，但只处理尚未归档的订单。
 
 ### 单进程（推荐）
@@ -131,7 +131,7 @@ npm start
 - 代码回退：Git 回退代码；**不**回退 schema/数据。
 - 数据回退：用备份恢复到新目录并核对；确认后再切换 `DATABASE_PATH`/`UPLOAD_DIR`。
 - 迁移兼容：新增迁移应先评估旧代码能否读新结构；不可逆变更需先备份并演练恢复。
-- 当前有三个迁移：`001_init.sql`（初始结构）、`002_internal_messages.sql`（内部消息）、`003_orders_customers_batch.sql`（客户税号/地址、订单撤销字段）；没有远程发布、蓝绿/容器编排。v1.4.0 未新增迁移（质检处置复用 001 已定义的 `decision` 取值）。
+- 当前有六个迁移：`001_init.sql`（初始结构）、`002_internal_messages.sql`（内部消息）、`003_orders_customers_batch.sql`（客户税号/地址、订单撤销字段）、`004_orders_archive.sql`（订单归档）、`005_orders_withdraw_exception_flow.sql`（撤回/异常处理）、`006_notifications_soft_delete.sql`（通知软删除）；没有远程发布、蓝绿/容器编排。
 
 ## 10. 排错
 
@@ -155,3 +155,21 @@ npm start
 - 定期备份并做恢复演练；备份文件按敏感数据保管。
 - 审计不可改删；管理员检索也走只读接口。
 - 附件目录只允许应用进程读写；不要暴露为静态目录。
+
+
+## 8. 数据位置与归档目录切换（v1.10.0）
+
+管理员登录后进入「系统设置」页面，可看到全部数据路径并切换归档目录：
+
+| 数据 | 默认位置 | 说明 |
+| --- | --- | --- |
+| 业务数据库 | `data/factory.db` | SQLite 单文件；由 `DATABASE_PATH` 控制 |
+| 附件 | `data/uploads/` | 订单 PDF/图片；由 `UPLOAD_DIR` 控制 |
+| 归档 | `archives/` | 月度完成订单 xlsx/csv；支持在线切换 |
+| 备份 | `backups/` | `npm run backup` 输出 |
+| 前端产物 | `frontend/dist/` | 后端静态托管 |
+| 数据库迁移 | `backend/migrations/` | 只增不改 |
+
+- 归档目录：系统设置 → 归档目录 → 输入绝对路径（如 `D:\\factory-archives`）或相对项目根目录的路径 → 保存并切换。保存后立即生效并持久化到 `app_settings`，重启后仍生效；归档文件列表会同步刷新。
+- 安全限制：不能把归档目录设到 `frontend/dist` 内；保存前会创建目录并写临时文件验证可写。
+- 修改数据库/附件路径仍需要改 `.env` 并重启，本页只读展示。

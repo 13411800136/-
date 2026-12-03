@@ -73,6 +73,13 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <section className="login-visual">
+        <div className="login-aurora" aria-hidden="true"><span /><span /><span /></div>
+        <div className="login-orbit" aria-hidden="true" />
+        <div className="login-floaters" aria-hidden="true">
+          <span className="login-floater is-a"><em>采购到货</em><b>SO-2026-0118</b></span>
+          <span className="login-floater is-b"><em>质检放行</em><b>抽检 100% 通过</b></span>
+          <span className="login-floater is-c"><em>发货完成</em><b>次日达 · 已签收</b></span>
+        </div>
         <div className="login-brand">
           <span className="brand-mark brand-mark-large">厂</span>
           <div>
@@ -99,6 +106,7 @@ export function LoginPage() {
               {index < FLOW.length - 1 ? <span className="flow-line" /> : null}
             </div>
           ))}
+          <span className="flow-travel" aria-hidden="true"><PackageCheck size={13} /></span>
         </div>
         <p className="login-flow-note">主流转 7 个工位；电镀本版不适用，未列入。</p>
         <div className="login-proof">

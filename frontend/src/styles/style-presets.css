@@ -1,0 +1,1047 @@
+/* ============================================================
+   外观中心：风格预设 + 切换面板 + 动效
+   data-style = warm | neo | glass | vibrant
+   ============================================================ */
+
+/* ---------- 外观入口与面板 ---------- */
+
+.appearance {
+  position: relative;
+}
+
+.appearance-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.appearance-trigger:hover,
+.appearance-trigger.is-open {
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+.appearance-trigger:active {
+  transform: scale(0.96);
+}
+
+.appearance-trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.appearance-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 90;
+  width: 352px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-float);
+  animation: appearance-pop 0.18s ease both;
+}
+
+@keyframes appearance-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.appearance-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.appearance-head strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.appearance-head small {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.appearance-head.is-sub {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.style-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.style-card:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+  transform: translateY(-1px);
+}
+
+.style-card:active {
+  transform: scale(0.98);
+}
+
+.style-card.is-active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.style-swatches {
+  display: flex;
+  gap: 3px;
+}
+
+.style-swatches i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+}
+
+.style-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.style-copy strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.style-copy small {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.style-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--primary);
+}
+
+.appearance-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.appearance-modes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.appearance-modes button:hover {
+  border-color: var(--primary-border);
+  color: var(--primary-active);
+}
+
+.appearance-modes button:active {
+  transform: scale(0.96);
+}
+
+.appearance-modes button.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff8ef;
+}
+
+.appearance-note {
+  margin: 12px 0 0;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .appearance-label {
+    display: none;
+  }
+
+  .appearance-trigger {
+    padding: 0 8px;
+  }
+
+  .appearance-panel {
+    right: -44px;
+    width: min(352px, calc(100vw - 20px));
+  }
+}
+
+/* ============================================================
+   01 · 新粗野主义 NEO-BRUTALISM
+   ============================================================ */
+
+html[data-style='neo'] {
+  --paper: #efece2;
+  --paper-2: #e5e1d4;
+  --card: #fffdf4;
+  --card-2: #f6f2e6;
+  --ink: #111111;
+  --ink-2: #1a1a1a;
+  --ink-3: #333333;
+  --text: #111111;
+  --muted: #565248;
+  --faint: #7c7768;
+  --primary: #111111;
+  --primary-hover: #2a2a2a;
+  --primary-active: #000000;
+  --primary-bg: #eee9d8;
+  --primary-border: #111111;
+  --line: #111111;
+  --line-strong: #111111;
+  --success: #1d6b3f;
+  --success-bg: #e3f2e6;
+  --success-border: #1d6b3f;
+  --warning: #8a5a00;
+  --warning-bg: #fdf0cf;
+  --warning-border: #8a5a00;
+  --error: #a8231b;
+  --error-bg: #fbe6e3;
+  --error-border: #a8231b;
+  --radius: 0;
+  --radius-sm: 0;
+  --radius-lg: 0;
+  --shadow-card: 4px 4px 0 rgba(17, 17, 17, 0.9);
+  --shadow-float: 8px 8px 0 rgba(17, 17, 17, 0.9);
+  --btn-shadow: 2px 2px 0 #111111;
+  --erp-line: #111111;
+  --erp-shadow: 4px 4px 0 rgba(17, 17, 17, 0.85);
+}
+
+html[data-style='neo'] body {
+  background: var(--paper);
+}
+
+html[data-style='neo'] .app-shell {
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(17, 17, 17, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+html[data-style='neo'] .sidebar,
+html[data-style='neo'] .topbar {
+  border-color: #111111;
+  border-width: 0 0 2px;
+  background: var(--card);
+}
+
+html[data-style='neo'] .sidebar {
+  border-width: 0 2px 0 0;
+}
+
+html[data-style='neo'] .card,
+html[data-style='neo'] .kpi-card,
+html[data-style='neo'] .stat-card,
+html[data-style='neo'] .metric-card,
+html[data-style='neo'] .table-wrap,
+html[data-style='neo'] .filter-bar,
+html[data-style='neo'] .erp-panel,
+html[data-style='neo'] .erp-kpi,
+html[data-style='neo'] .erp-hero,
+html[data-style='neo'] .global-search-panel,
+html[data-style='neo'] .modal-card,
+html[data-style='neo'] .toast,
+html[data-style='neo'] .notification-item,
+html[data-style='neo'] .task-card,
+html[data-style='neo'] .stage-card {
+  border: 2px solid #111111;
+  border-radius: 0;
+  background: var(--card);
+  box-shadow: 4px 4px 0 rgba(17, 17, 17, 0.85);
+}
+
+html[data-style='neo'] .btn {
+  border: 2px solid #111111;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #111111;
+}
+
+html[data-style='neo'] .btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+html[data-style='neo'] .btn-primary {
+  background: #111111;
+  color: #fffdf4;
+}
+
+html[data-style='neo'] .input,
+html[data-style='neo'] .select,
+html[data-style='neo'] textarea,
+html[data-style='neo'] input,
+html[data-style='neo'] select {
+  border: 2px solid #111111;
+  border-radius: 0;
+  background: var(--card);
+}
+
+html[data-style='neo'] .nav-item {
+  border-radius: 0;
+}
+
+html[data-style='neo'] .nav-item-active,
+html[data-style='neo'] .nav-item-active:hover {
+  background: #111111;
+  color: #fffdf4;
+}
+
+html[data-style='neo'] .nav-item-active svg {
+  color: #d8ff3e;
+}
+
+html[data-style='neo'] .global-search-input,
+html[data-style='neo'] .topbar-avatar,
+html[data-style='neo'] .theme-switch,
+html[data-style='neo'] .appearance-trigger,
+html[data-style='neo'] .icon-button {
+  border: 2px solid #111111;
+  border-radius: 0;
+  background: var(--card);
+}
+
+html[data-style='neo'] .erp-kpi-icon,
+html[data-style='neo'] .erp-quick-icon,
+html[data-style='neo'] .erp-report-icon {
+  border: 2px solid #111111;
+  border-radius: 0;
+  background: #fffdf4;
+  color: #111111;
+}
+
+html[data-style='neo'] .erp-hero {
+  background: #fffdf4;
+}
+
+html[data-style='neo'] .erp-eyebrow,
+html[data-style='neo'] .eyebrow {
+  background: #d8ff3e;
+  color: #111111;
+  padding: 2px 6px;
+}
+
+html[data-style='neo'] .process-rail {
+  border: 2px solid #111111;
+  border-radius: 0;
+  background: #111111;
+  box-shadow: 4px 4px 0 rgba(17, 17, 17, 0.6);
+}
+
+html[data-style='neo'] .status-pill,
+html[data-style='neo'] .badge,
+html[data-style='neo'] .role-badge,
+html[data-style='neo'] .stage-note {
+  border: 1.5px solid #111111;
+  border-radius: 0;
+}
+
+html[data-style='neo'] .data-table th {
+  border-bottom: 2px solid #111111;
+  background: var(--paper-2);
+  color: #111111;
+  font-weight: 700;
+}
+
+html[data-style='neo'] .data-table tbody tr {
+  border-bottom: 1px solid #111111;
+}
+
+html[data-style='neo'] .data-table tbody tr:hover {
+  background: #f0ffd0;
+}
+
+html[data-style='neo'] .page-title,
+html[data-style='neo'] h1,
+html[data-style='neo'] h2 {
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+
+/* ============================================================
+   05 · 玻璃拟态 GLASSMORPHISM
+   ============================================================ */
+
+html[data-style='glass'] {
+  --paper: #0a0d18;
+  --paper-2: #101527;
+  --card: rgba(23, 31, 54, 0.62);
+  --card-2: rgba(31, 41, 70, 0.55);
+  --ink: #eef3ff;
+  --ink-2: #dfe7ff;
+  --ink-3: #c5d1f2;
+  --text: #e8eeff;
+  --muted: #a9b6d8;
+  --faint: #7e8bb0;
+  --primary: #c6f432;
+  --primary-hover: #d8ff56;
+  --primary-active: #a9d61d;
+  --primary-bg: rgba(198, 244, 50, 0.13);
+  --primary-border: rgba(198, 244, 50, 0.38);
+  --line: rgba(150, 180, 255, 0.16);
+  --line-strong: rgba(150, 180, 255, 0.3);
+  --success: #7ef0b2;
+  --success-bg: rgba(126, 240, 178, 0.12);
+  --success-border: rgba(126, 240, 178, 0.34);
+  --warning: #ffd166;
+  --warning-bg: rgba(255, 209, 102, 0.12);
+  --warning-border: rgba(255, 209, 102, 0.34);
+  --error: #ff8b8b;
+  --error-bg: rgba(255, 139, 139, 0.12);
+  --error-border: rgba(255, 139, 139, 0.34);
+  --radius: 16px;
+  --radius-sm: 11px;
+  --radius-lg: 22px;
+  --shadow-card: 0 16px 44px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 26px 60px rgba(0, 0, 0, 0.5);
+  --btn-shadow: 0 0 24px rgba(198, 244, 50, 0.24);
+}
+
+html[data-style='glass'] body {
+  background: #0a0d18;
+}
+
+html[data-style='glass'] .app-shell {
+  background:
+    radial-gradient(900px 520px at 12% -4%, rgba(58, 104, 255, 0.28), transparent 62%),
+    radial-gradient(820px 480px at 92% 6%, rgba(150, 60, 255, 0.24), transparent 60%),
+    radial-gradient(700px 500px at 60% 100%, rgba(198, 244, 50, 0.08), transparent 60%),
+    linear-gradient(160deg, #090c15 0%, #0e1426 55%, #11182c 100%);
+}
+
+html[data-style='glass'] body::after {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px);
+  content: '';
+  pointer-events: none;
+}
+
+html[data-style='glass'] .sidebar,
+html[data-style='glass'] .topbar {
+  background: rgba(13, 18, 32, 0.72);
+  border-color: var(--line);
+  backdrop-filter: blur(18px);
+}
+
+html[data-style='glass'] .card,
+html[data-style='glass'] .kpi-card,
+html[data-style='glass'] .stat-card,
+html[data-style='glass'] .metric-card,
+html[data-style='glass'] .table-wrap,
+html[data-style='glass'] .filter-bar,
+html[data-style='glass'] .erp-panel,
+html[data-style='glass'] .erp-kpi,
+html[data-style='glass'] .erp-hero,
+html[data-style='glass'] .global-search-panel,
+html[data-style='glass'] .modal-card,
+html[data-style='glass'] .toast,
+html[data-style='glass'] .notification-item,
+html[data-style='glass'] .task-card,
+html[data-style='glass'] .stage-card,
+html[data-style='glass'] .appearance-panel {
+  border: 1px solid var(--line);
+  background: rgba(23, 31, 54, 0.62);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(18px);
+}
+
+html[data-style='glass'] .erp-hero {
+  background:
+    radial-gradient(420px 220px at 88% 10%, rgba(198, 244, 50, 0.14), transparent 65%),
+    rgba(20, 28, 48, 0.6);
+}
+
+html[data-style='glass'] .btn-primary {
+  color: #10160a;
+  box-shadow: 0 0 26px rgba(198, 244, 50, 0.3);
+}
+
+html[data-style='glass'] .nav-item-active,
+html[data-style='glass'] .nav-item-active:hover {
+  background: rgba(198, 244, 50, 0.16);
+  color: #eaffb0;
+  box-shadow: inset 2px 0 0 #c6f432;
+}
+
+html[data-style='glass'] .nav-item-active svg {
+  color: #c6f432;
+}
+
+html[data-style='glass'] .global-search-input,
+html[data-style='glass'] .appearance-trigger,
+html[data-style='glass'] .icon-button {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(20, 27, 46, 0.7);
+  color: var(--muted);
+}
+
+html[data-style='glass'] input,
+html[data-style='glass'] select,
+html[data-style='glass'] textarea,
+html[data-style='glass'] .input,
+html[data-style='glass'] .select {
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background: rgba(12, 17, 30, 0.6);
+  color: var(--text);
+}
+
+html[data-style='glass'] .data-table th {
+  background: rgba(14, 20, 35, 0.6);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+html[data-style='glass'] .data-table tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-style='glass'] .data-table tbody tr:hover {
+  background: rgba(198, 244, 50, 0.05);
+}
+
+html[data-style='glass'] .process-rail {
+  border: 1px solid rgba(198, 244, 50, 0.25);
+  background:
+    radial-gradient(420px 100px at 85% 0%, rgba(198, 244, 50, 0.12), transparent 70%),
+    rgba(13, 19, 33, 0.82);
+  box-shadow: 0 0 40px rgba(198, 244, 50, 0.08);
+}
+
+html[data-style='glass'] .erp-kpi-icon,
+html[data-style='glass'] .erp-quick-icon,
+html[data-style='glass'] .erp-report-icon {
+  border: 1px solid var(--line);
+  background: rgba(198, 244, 50, 0.1);
+  color: #d8ff7a;
+}
+
+html[data-style='glass'] .status-pill,
+html[data-style='glass'] .badge {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ============================================================
+   11 · 鲜艳块状 VIBRANT BLOCK
+   ============================================================ */
+
+html[data-style='vibrant'] {
+  --paper: #fff4ea;
+  --paper-2: #ffeadc;
+  --card: #ffffff;
+  --card-2: #fff7ef;
+  --ink: #1c1a17;
+  --ink-2: #2a2620;
+  --ink-3: #3a352d;
+  --text: #1c1a17;
+  --muted: #5c554b;
+  --faint: #8a8175;
+  --primary: #ff5a4f;
+  --primary-hover: #ff7268;
+  --primary-active: #e1443a;
+  --primary-bg: #ffe3df;
+  --primary-border: #ffb3ad;
+  --line: #1c1a17;
+  --line-strong: #1c1a17;
+  --success: #157a4a;
+  --success-bg: #dcf5e7;
+  --success-border: #157a4a;
+  --warning: #8a5a00;
+  --warning-bg: #fff0c2;
+  --warning-border: #8a5a00;
+  --error: #b3261e;
+  --error-bg: #ffe3df;
+  --error-border: #b3261e;
+  --radius: 0;
+  --radius-sm: 0;
+  --radius-lg: 0;
+  --shadow-card: 6px 6px 0 #1c1a17;
+  --shadow-float: 10px 10px 0 #1c1a17;
+  --btn-shadow: 3px 3px 0 #1c1a17;
+  --erp-line: #1c1a17;
+  --erp-shadow: 6px 6px 0 #1c1a17;
+}
+
+html[data-style='vibrant'] .app-shell {
+  background:
+    radial-gradient(560px 320px at 90% -6%, rgba(255, 210, 31, 0.4), transparent 62%),
+    radial-gradient(480px 320px at 4% 4%, rgba(255, 90, 79, 0.16), transparent 60%),
+    var(--paper);
+}
+
+html[data-style='vibrant'] .card,
+html[data-style='vibrant'] .kpi-card,
+html[data-style='vibrant'] .stat-card,
+html[data-style='vibrant'] .metric-card,
+html[data-style='vibrant'] .table-wrap,
+html[data-style='vibrant'] .filter-bar,
+html[data-style='vibrant'] .erp-panel,
+html[data-style='vibrant'] .erp-kpi,
+html[data-style='vibrant'] .erp-hero,
+html[data-style='vibrant'] .notification-item,
+html[data-style='vibrant'] .task-card,
+html[data-style='vibrant'] .stage-card,
+html[data-style='vibrant'] .appearance-panel,
+html[data-style='vibrant'] .modal-card {
+  border: 3px solid #1c1a17;
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: 6px 6px 0 #1c1a17;
+}
+
+html[data-style='vibrant'] .erp-hero {
+  background: linear-gradient(115deg, #ffd21f 0%, #ffb06b 52%, #ff5a4f 100%);
+}
+
+html[data-style='vibrant'] .erp-hero h1,
+html[data-style='vibrant'] .erp-hero p,
+html[data-style='vibrant'] .erp-hero-meta,
+html[data-style='vibrant'] .erp-eyebrow {
+  color: #1c1a17;
+}
+
+html[data-style='vibrant'] .btn {
+  border: 3px solid #1c1a17;
+  border-radius: 0;
+  box-shadow: 3px 3px 0 #1c1a17;
+}
+
+html[data-style='vibrant'] .btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+
+html[data-style='vibrant'] .btn-primary {
+  background: #ff5a4f;
+  color: #1c1a17;
+}
+
+html[data-style='vibrant'] input,
+html[data-style='vibrant'] select,
+html[data-style='vibrant'] textarea,
+html[data-style='vibrant'] .input,
+html[data-style='vibrant'] .select {
+  border: 3px solid #1c1a17;
+  border-radius: 0;
+  background: #ffffff;
+}
+
+html[data-style='vibrant'] .nav-item {
+  border-radius: 0;
+}
+
+html[data-style='vibrant'] .nav-item-active,
+html[data-style='vibrant'] .nav-item-active:hover {
+  background: #ff5a4f;
+  color: #1c1a17;
+  box-shadow: inset 0 -4px 0 #1c1a17;
+}
+
+html[data-style='vibrant'] .nav-item-active svg {
+  color: #1c1a17;
+}
+
+html[data-style='vibrant'] .topbar,
+html[data-style='vibrant'] .sidebar {
+  border-color: #1c1a17;
+  border-width: 0 0 3px;
+  background: #ffffff;
+}
+
+html[data-style='vibrant'] .sidebar {
+  border-width: 0 3px 0 0;
+}
+
+html[data-style='vibrant'] .erp-kpi-icon,
+html[data-style='vibrant'] .erp-quick-icon,
+html[data-style='vibrant'] .erp-report-icon {
+  border: 2px solid #1c1a17;
+  border-radius: 0;
+  background: #ffd21f;
+  color: #1c1a17;
+}
+
+html[data-style='vibrant'] .erp-eyebrow,
+html[data-style='vibrant'] .eyebrow {
+  background: #1c1a17;
+  color: #ffd21f;
+  padding: 2px 6px;
+}
+
+html[data-style='vibrant'] .data-table th {
+  border-bottom: 3px solid #1c1a17;
+  background: #ffd21f;
+  color: #1c1a17;
+  font-weight: 800;
+}
+
+html[data-style='vibrant'] .data-table tbody tr {
+  border-bottom: 2px solid #1c1a17;
+}
+
+html[data-style='vibrant'] .data-table tbody tr:hover {
+  background: #fff3d6;
+}
+
+html[data-style='vibrant'] .status-pill,
+html[data-style='vibrant'] .badge,
+html[data-style='vibrant'] .role-badge {
+  border: 1.5px solid #1c1a17;
+  border-radius: 0;
+}
+
+html[data-style='vibrant'] .process-rail {
+  border: 3px solid #1c1a17;
+  border-radius: 0;
+  background: #1c1a17;
+}
+
+/* ============================================================
+   动态效果与点击反馈
+   ============================================================ */
+
+@keyframes hero-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1.5deg);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.erp-hero {
+  animation: hero-enter 0.5s ease both;
+}
+
+.erp-hero-art {
+  animation: float-slow 9s ease-in-out infinite;
+}
+
+.erp-hero-art .erp-art-ring-a {
+  animation: glow-pulse 7s ease-in-out infinite;
+}
+
+.erp-kpi-grid .erp-kpi {
+  animation: content-enter 0.4s ease both;
+}
+
+.erp-kpi-grid .erp-kpi:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.erp-kpi-grid .erp-kpi:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.erp-kpi-grid .erp-kpi:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.erp-kpi-grid .erp-kpi:nth-child(5) {
+  animation-delay: 0.2s;
+}
+
+.erp-quick-item,
+.style-card,
+.nav-item,
+.btn,
+.icon-button,
+.appearance-trigger,
+.appearance-modes button,
+.erp-report-item,
+.erp-alert-row,
+.erp-production-row,
+.process-step {
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.nav-item:active {
+  transform: scale(0.97);
+}
+
+.icon-button:active,
+.btn:active:not(:disabled),
+.erp-report-item:active,
+.erp-alert-row:active,
+.erp-production-row:active {
+  transform: scale(0.97);
+}
+
+.nav-item {
+  position: relative;
+  overflow: hidden;
+}
+
+.nav-item::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--press-x, 50%) var(--press-y, 50%), rgba(255, 255, 255, 0.35), transparent 60%);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.nav-item:active::after {
+  opacity: 1;
+  transition: opacity 0s;
+}
+
+.page-content > * {
+  animation: content-enter 0.3s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-hero,
+  .erp-hero-art,
+  .erp-hero-art .erp-art-ring-a,
+  .erp-kpi-grid .erp-kpi,
+  .page-content > *,
+  .appearance-panel {
+    animation: none !important;
+  }
+
+  .nav-item:active,
+  .icon-button:active,
+  .btn:active,
+  .style-card:active {
+    transform: none;
+  }
+}
+
+/* ---------- 风格通用的 ERP token 映射与深色流程线文字 ---------- */
+
+html[data-style] {
+  --erp-ink: var(--ink);
+  --erp-muted: var(--muted);
+  --erp-line: var(--line);
+  --erp-bg: var(--paper);
+  --erp-blue: var(--primary);
+  --erp-blue-deep: var(--primary-active);
+  --erp-shadow: var(--shadow-card);
+}
+
+html:not([data-style='warm']) .process-rail {
+  color: #f2e8d8;
+}
+
+html:not([data-style='warm']) .process-rail-title {
+  color: #d9cbb5;
+}
+
+html:not([data-style='warm']) .process-rail-identity {
+  color: #b7a58c;
+}
+
+html:not([data-style='warm']) .process-rail-identity strong {
+  color: var(--primary);
+}
+
+html:not([data-style='warm']) .process-step {
+  color: #f2e8d8;
+}
+
+html:not([data-style='warm']) .process-step:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+html:not([data-style='warm']) .process-step.is-active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+}
+
+html:not([data-style='warm']) .process-no {
+  color: #b7a58c;
+}
+
+html:not([data-style='warm']) .process-link {
+  border-top-color: rgba(255, 255, 255, 0.3);
+}
+
+/* 玻璃拟态：文字与图标统一为亮色 */
+
+html[data-style='glass'] .erp-hero h1,
+html[data-style='glass'] .erp-kpi-value,
+html[data-style='glass'] .erp-panel-head h2,
+html[data-style='glass'] .page-title,
+html[data-style='glass'] h1,
+html[data-style='glass'] h2,
+html[data-style='glass'] .topbar-title strong,
+html[data-style='glass'] .card h2 {
+  color: #f2f6ff;
+}
+
+html[data-style='glass'] .erp-hero p,
+html[data-style='glass'] .erp-hero-meta,
+html[data-style='glass'] .erp-kpi-top,
+html[data-style='glass'] .erp-kpi-foot,
+html[data-style='glass'] .erp-panel-head p,
+html[data-style='glass'] .erp-muted-line,
+html[data-style='glass'] .muted-note,
+html[data-style='glass'] .page-header p {
+  color: #b9c5e3;
+}
+
+html[data-style='glass'] .erp-art-card,
+html[data-style='glass'] .erp-art-chip {
+  border-color: rgba(198, 244, 50, 0.22);
+  background: rgba(20, 28, 48, 0.72);
+  color: #d8ff7a;
+}
+
+html[data-style='glass'] .erp-art-card small,
+html[data-style='glass'] .erp-art-chip {
+  color: #c3d1ee;
+}
+
+html[data-style='glass'] .erp-chart-label,
+html[data-style='glass'] .erp-chart-axis {
+  fill: #93a2c6;
+}
+
+html[data-style='glass'] .erp-donut-hole,
+html[data-style='glass'] .erp-donut-total {
+  color: #f2f6ff;
+  fill: #f2f6ff;
+}
+
+html[data-style='glass'] .erp-donut-label,
+html[data-style='glass'] .erp-donut-hint {
+  fill: #9fb0d4;
+}
+
+html[data-style='glass'] .erp-donut-legend-row,
+html[data-style='glass'] .erp-donut-legend-row small {
+  color: #b9c5e3;
+}
+
+html[data-style='glass'] .erp-donut-legend-row strong {
+  color: #f2f6ff;
+}
+
+html[data-style='glass'] .erp-donut-legend-row:hover,
+html[data-style='glass'] .erp-donut-legend-row.is-hover {
+  background: rgba(198, 244, 50, 0.1);
+}
+
+html[data-style='glass'] .erp-alert-row,
+html[data-style='glass'] .erp-production-row,
+html[data-style='glass'] .erp-report-item {
+  background: rgba(26, 35, 58, 0.7);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-style='glass'] .chat-bubble-row:not(.is-mine) .chat-bubble {
+  background: rgba(30, 40, 66, 0.8);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-style='glass'] .chat-composer-box,
+html[data-style='glass'] .chat-search {
+  background: rgba(20, 27, 46, 0.7);
+}
+
+html[data-style='glass'] .chat-search input,
+html[data-style='glass'] .chat-composer-box textarea {
+  color: var(--text);
+}

@@ -20,6 +20,7 @@ import {
 } from '../../common/validation.js';
 import type { AppContext, AuthUser } from '../../common/types.js';
 import {
+  assertOrderActive,
   assertOrderStatus,
   getOrderOrThrow,
   getProductions,
@@ -319,6 +320,7 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
        JOIN departments d ON d.id = p.department_id
        LEFT JOIN users u ON u.id = p.assignee_id
        WHERE p.department_id = ? AND o.status = 'IN_PRODUCTION'
+         AND o.cancelled_at IS NULL AND o.deleted_at IS NULL
          AND (SELECT COALESCE(SUM(f.quantity), 0) FROM production_feedbacks f
               WHERE f.production_order_id = p.id) < p.quantity
        ORDER BY p.due_date, p.created_at`,
@@ -344,6 +346,7 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
        JOIN departments d ON d.id = p.department_id
        LEFT JOIN users u ON u.id = p.assignee_id
        WHERE p.department_id = ?
+         AND o.cancelled_at IS NULL AND o.deleted_at IS NULL
          AND (o.status <> 'IN_PRODUCTION'
               OR (SELECT COALESCE(SUM(f.quantity), 0) FROM production_feedbacks f
                   WHERE f.production_order_id = p.id) >= p.quantity)
@@ -392,6 +395,7 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
           throw errors.notFoundOrForbidden('任务不存在或不属于当前部门');
         }
         const order = getOrderOrThrow(db, task.order_id);
+        assertOrderActive(order);
         if (order.status !== 'IN_PRODUCTION') {
           throw errors.invalidState('订单不在生产中，不能提交生产反馈');
         }
