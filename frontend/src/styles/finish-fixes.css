@@ -906,3 +906,9 @@ html[data-style='glass'] .confirm-panel {
 .history-row {
   flex-wrap: wrap;
 }
+
+.task-admin-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}

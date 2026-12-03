@@ -38,7 +38,7 @@ export function ReadyOrderCard({
 
   const submit = async () => {
     setError(null);
-    if (!departmentId) return setError('当前账号未绑定生产部门，无法接单');
+    if (!departmentId) return setError('当前账号未绑定生产部门，无法接单。请联系管理员在「基础数据 → 员工账号」编辑并绑定所属部门。');
     const qty = Number(quantity);
     if (!Number.isInteger(qty) || qty <= 0 || qty > order.remaining) {
       return setError('接单数量必须是正整数，且不超过剩余可分配量');

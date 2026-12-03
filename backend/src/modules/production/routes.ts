@@ -109,6 +109,7 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
   const authenticate = createAuthenticate(db, config);
   const admin = { preHandler: [authenticate, requireAdmin] };
   const production = { preHandler: [authenticate, requireRole('PRODUCTION')] };
+  const productionFeedback = { preHandler: [authenticate, requireRole('ADMIN', 'PRODUCTION')] };
   const productionDispatch = { preHandler: [authenticate, requireRole('ADMIN', 'PRODUCTION')] };
 
   app.post('/orders/:id/production-orders', productionDispatch, async (request, reply) => {
@@ -429,7 +430,7 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
     });
   });
 
-  app.post('/production-orders/:id/feedbacks', production, async (request, reply) => {
+  app.post('/production-orders/:id/feedbacks', productionFeedback, async (request, reply) => {
     const { id: taskId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
     const input = validate(feedbackSchema, request.body);
@@ -440,7 +441,7 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
       { actorId: actor.id, operation: 'production.feedback', key, payload: { taskId, ...input } },
       () => {
         const task = loadTask(db, taskId);
-        if (task.department_id !== actor.departmentId) {
+        if (actor.role !== 'ADMIN' && task.department_id !== actor.departmentId) {
           throw errors.notFoundOrForbidden('任务不存在或不属于当前部门');
         }
         const order = getOrderOrThrow(db, task.order_id);

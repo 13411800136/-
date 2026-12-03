@@ -272,6 +272,9 @@ export function ProductionModal({
     (employee) => employee.active && employee.role === 'PRODUCTION' && employee.departmentId === departmentId
   );
   const exhausted = remainingToAssign <= 0;
+  const departmentHasStaff = employees.some(
+    (employee) => employee.active && employee.role === 'PRODUCTION' && employee.departmentId === departmentId
+  );
 
   if (exhausted) {
     return (
@@ -353,6 +356,11 @@ export function ProductionModal({
         {action.unknown ? <UnknownAlert retry={submit} submitting={action.submitting} /> : null}
         {action.error ? <Alert tone="danger">{action.error}</Alert> : null}
         {fieldError ? <Alert tone="danger">{fieldError}</Alert> : null}
+        {!departmentHasStaff ? (
+          <Alert tone="warning" title="该部门暂无启用中的生产员工">
+            任务下发后现场无人可提交生产反馈。请先在「基础数据 → 员工账号」把员工绑定到该部门，或下发后由管理员在订单详情中代报生产完成。
+          </Alert>
+        ) : null}
         <div className="task-banner">
           <Factory size={18} />
           <div>
@@ -809,6 +817,89 @@ export function DeleteOrderModal({
             placeholder={orderNo}
           />
         </Field>
+      </div>
+    </Modal>
+  );
+}
+
+export function ProductionFeedbackModal({
+  taskId,
+  taskLabel,
+  remaining,
+  onClose,
+  onDone
+}: {
+  taskId: string;
+  taskLabel: string;
+  remaining: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const action = useActionState(onDone);
+  const { key } = useIntentKey('admin-feedback-');
+  const [quantity, setQuantity] = useState(String(remaining));
+  const [note, setNote] = useState('');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+
+  const submit = async () => {
+    setFieldError(null);
+    const qty = Number(quantity);
+    if (!Number.isInteger(qty) || qty <= 0) return setFieldError('完成数量必须是正整数');
+    if (qty > remaining) return setFieldError('本次完成数量不能超过剩余 ' + remaining + ' 件');
+    if (
+      !(await confirmWorkflow({
+        title: '确认代报生产完成？',
+        message: taskLabel + '：本次登记完成 ' + qty + ' 件，将计入生产进度与成本。',
+        confirmText: '确认登记'
+      }))
+    ) {
+      return;
+    }
+    void action.run(
+      () => api.post('/production-orders/' + taskId + '/feedbacks', { quantity: qty, note: note.trim() }, key),
+      '生产完成已登记',
+      '任务完成量已更新，全部完成后可下发质检'
+    );
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="登记生产完成"
+      subtitle="管理员代报：用于承接部门暂无绑定员工或现场无法登录时补录生产反馈。"
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            取消
+          </Button>
+          <Button loading={action.submitting} onClick={() => void submit()}>
+            确认登记
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        {action.unknown ? <UnknownAlert retry={submit} submitting={action.submitting} /> : null}
+        {action.error ? <Alert tone="danger">{action.error}</Alert> : null}
+        {fieldError ? <Alert tone="danger">{fieldError}</Alert> : null}
+        <div className="task-banner">
+          <Factory size={18} />
+          <div>
+            <strong>生产任务</strong>
+            <span>{taskLabel} · 剩余 {remaining} 件</span>
+          </div>
+        </div>
+        <Field label="本次完成数量" required hint={'最多 ' + remaining + ' 件'}>
+          <TextInput value={quantity} inputMode="numeric" onChange={(event) => setQuantity(event.target.value)} />
+        </Field>
+        <Field label="备注（可选）">
+          <TextInput value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} placeholder="例如：部门无账号，管理员代报" />
+        </Field>
+        <p className="muted-note">
+          代报会记录操作人为管理员；如需现场自行反馈，请在「基础数据 → 员工账号」把员工绑定到该任务所属部门。
+        </p>
       </div>
     </Modal>
   );

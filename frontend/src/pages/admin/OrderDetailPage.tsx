@@ -48,6 +48,7 @@ import {
   DeleteOrderModal,
   WithdrawOrderModal,
   ProductionModal,
+  ProductionFeedbackModal,
   PurchaseModal,
   QcDecisionModal,
   type DepartmentOption,
@@ -59,6 +60,7 @@ import {
 type ModalState =
   | { type: 'purchase' }
   | { type: 'production' }
+  | { type: 'productionFeedback'; taskId: string; label: string; remaining: number }
   | { type: 'qcDispatch' }
   | { type: 'qcDecision' }
   | { type: 'packingDispatch' }
@@ -446,6 +448,13 @@ export function OrderDetailPage() {
                         />
                       </div>
                     </div>
+                    {!options.data?.employees.some(
+                      (employee) => employee.active && employee.role === 'PRODUCTION' && employee.departmentId === task.department.id
+                    ) ? (
+                      <p className="muted-note">
+                        该任务所属部门「{task.department.name}」暂无启用中的生产员工，现场无法提交反馈；可点击下方「登记完成（管理员代报）」补录，或先到基础数据绑定员工。
+                      </p>
+                    ) : null}
                     <div className="task-progress">
                       <div className="arrival-progress-head">
                         <span>
@@ -455,6 +464,24 @@ export function OrderDetailPage() {
                       </div>
                       <Progress value={task.producedQty} max={task.quantity} />
                     </div>
+                    {task.producedQty < task.quantity ? (
+                      <div className="task-admin-actions">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            setModal({
+                              type: 'productionFeedback',
+                              taskId: task.id,
+                              label: `${task.department.name} · ${task.processName}`,
+                              remaining: task.quantity - task.producedQty
+                            })
+                          }
+                        >
+                          登记完成（管理员代报）
+                        </Button>
+                      </div>
+                    ) : null}
                     {task.feedbacks.length > 0 ? (
                       <ul className="record-list">
                         {task.feedbacks.map((feedback) => (
@@ -831,6 +858,15 @@ export function OrderDetailPage() {
           employees={options.data.employees}
           remainingToAssign={remainingToAssign}
           orderDueDate={order.dueDate}
+          onClose={closeModal}
+          onDone={done}
+        />
+      ) : null}
+      {modal?.type === 'productionFeedback' ? (
+        <ProductionFeedbackModal
+          taskId={modal.taskId}
+          taskLabel={modal.label}
+          remaining={modal.remaining}
           onClose={closeModal}
           onDone={done}
         />

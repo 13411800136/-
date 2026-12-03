@@ -82,6 +82,7 @@ export function MasterDataPage() {
     | null
   >(null);
   const [departmentModal, setDepartmentModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
 
   useEffect(() => {
     const nextTab = params.get('tab');
@@ -194,7 +195,11 @@ export function MasterDataPage() {
       ) : tab === 'departments' ? (
         <DepartmentsTable rows={filter(departments.data?.items ?? [])} />
       ) : (
-        <UsersTable rows={filter(users.data?.items ?? [])} onToggle={(row) => void toggleActive('users', row)} />
+        <UsersTable
+          rows={filter(users.data?.items ?? [])}
+          onEdit={(row) => setEditingUser(row)}
+          onToggle={(row) => void toggleActive('users', row)}
+        />
       )}
 
       {modal ? (
@@ -205,6 +210,17 @@ export function MasterDataPage() {
           onDone={() => {
             setModal(null);
             reloadAll();
+          }}
+        />
+      ) : null}
+      {editingUser ? (
+        <UserEditModal
+          user={editingUser}
+          departments={departments.data?.items ?? []}
+          onClose={() => setEditingUser(null)}
+          onDone={() => {
+            setEditingUser(null);
+            users.reload();
           }}
         />
       ) : null}
@@ -321,7 +337,15 @@ function PartsTable({ rows, onEdit, onToggle }: { rows: PartRow[]; onEdit: (row:
   );
 }
 
-function UsersTable({ rows, onToggle }: { rows: UserRow[]; onToggle: (row: UserRow) => void }) {
+function UsersTable({
+  rows,
+  onEdit,
+  onToggle
+}: {
+  rows: UserRow[];
+  onEdit: (row: UserRow) => void;
+  onToggle: (row: UserRow) => void;
+}) {
   if (rows.length === 0) return <EmptyState title="没有员工账号" description="新增合成员工账号并分配部门与角色。" />;
   return (
     <div className="table-wrap card-table">
@@ -351,9 +375,14 @@ function UsersTable({ rows, onToggle }: { rows: UserRow[]; onToggle: (row: UserR
               <td>{row.active ? <span className="soft-badge">启用</span> : <span className="soft-badge soft-badge-off">停用</span>}</td>
               <td className="muted">{fmtDateTime(row.createdAt)}</td>
               <td>
-                <Button size="sm" variant={row.active ? 'ghost' : 'secondary'} onClick={() => onToggle(row)}>
-                  {row.active ? '停用并撤销会话' : '启用'}
-                </Button>
+                <div className="row-actions">
+                  <button type="button" className="icon-button" onClick={() => onEdit(row)} aria-label="编辑员工">
+                    <Pencil size={15} />
+                  </button>
+                  <Button size="sm" variant={row.active ? 'ghost' : 'secondary'} onClick={() => onToggle(row)}>
+                    {row.active ? '停用并撤销会话' : '启用'}
+                  </Button>
+                </div>
               </td>
             </tr>
           ))}
@@ -650,6 +679,92 @@ function MasterModal({
           </div>
         )}
         <p className="muted-note">提示：历史订单保存客户名、产品名与价格快照，修改基础数据不会改写历史单据。</p>
+      </div>
+    </Modal>
+  );
+}
+
+function UserEditModal({
+  user,
+  departments,
+  onClose,
+  onDone
+}: {
+  user: UserRow;
+  departments: DepartmentRow[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [displayName, setDisplayName] = useState(user.displayName);
+  const [departmentId, setDepartmentId] = useState(user.departmentId ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const category = user.role === 'ADMIN' ? null : user.role;
+  const options = departments.filter((department) => department.active && department.category === category);
+
+  const save = async () => {
+    setError(null);
+    if (!displayName.trim()) return setError('请填写姓名');
+    if (user.role !== 'ADMIN' && !departmentId) return setError('现场角色必须绑定所属部门');
+    setSaving(true);
+    try {
+      await api.patch('/users/' + user.id, {
+        displayName: displayName.trim(),
+        departmentId: user.role === 'ADMIN' ? null : departmentId || null
+      });
+      toast.success('员工已更新', user.displayName + ' 的部门已重新绑定');
+      onDone();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={'编辑员工 · ' + user.username}
+      subtitle="绑定部门后，该员工只能看到并处理本部门的生产/现场任务。"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            取消
+          </Button>
+          <Button loading={saving} onClick={() => void save()}>
+            保存
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        <Field label="姓名" required>
+          <TextInput value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={40} />
+        </Field>
+        {user.role === 'ADMIN' ? (
+          <p className="muted-note">管理员不绑定现场部门。</p>
+        ) : (
+          <Field
+            label="所属部门"
+            required
+            hint={'请选择类别为「' + (CATEGORY_LABELS[user.role] ?? user.role) + '」的部门；修改后现场任务可见范围立即变化。'}
+          >
+            <Select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
+              <option value="">请选择部门</option>
+              {options.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        <p className="muted-note">
+          已下发给旧部门的任务不会自动转移：请让原部门处理，或用管理员账号在订单详情中代报生产反馈。
+        </p>
       </div>
     </Modal>
   );
