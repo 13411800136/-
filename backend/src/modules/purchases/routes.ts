@@ -85,8 +85,9 @@ export async function registerPurchaseRoutes(app: FastifyInstance, ctx: AppConte
   const authenticate = createAuthenticate(db, config);
   const admin = { preHandler: [authenticate, requireAdmin] };
   const logistics = { preHandler: [authenticate, requireRole('LOGISTICS')] };
+  const purchaseCreate = { preHandler: [authenticate, requireRole('ADMIN', 'LOGISTICS')] };
 
-  app.post('/orders/:id/purchase-orders', admin, async (request, reply) => {
+  app.post('/orders/:id/purchase-orders', purchaseCreate, async (request, reply) => {
     const { id: orderId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
     const input = validate(createPurchaseSchema, request.body);

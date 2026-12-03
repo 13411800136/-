@@ -1,18 +1,22 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Factory, History, Lock, RefreshCw } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
+import { confirmWorkflow } from '../../lib/confirm';
 import { fmtDate, fmtDateTime, fmtMoney } from '../../lib/format';
 import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { ProductionTask } from '../../lib/types';
 import { OrderFocusBar } from '../../components/OrderFocusBar';
+import { ReadyOrderCard, type ReadyOrder } from '../../components/ReadyOrderCard';
 import {
   Alert,
   Button,
   EmptyState,
   ErrorState,
   Field,
+  Card,
   LoadingState,
   PageHeader,
+  SectionTitle,
   Progress,
   Tabs,
   TextInput,
@@ -27,6 +31,10 @@ export function ProductionPage() {
     []
   );
   const history = useAsync<{ tasks: ProductionTask[] }>(() => api.get('/tablet/production/history'), []);
+  const ready = useAsync<{ items: ReadyOrder[]; departmentId: string | null }>(
+    () => api.get('/tablet/production/ready-orders'),
+    []
+  );
   const { orderFocus } = useOrderFocus();
   const focusedTasks = useMemo(() => {
     const list = tasks.data?.tasks ?? [];
@@ -35,6 +43,7 @@ export function ProductionPage() {
   const refresh = () => {
     tasks.reload();
     history.reload();
+    ready.reload();
   };
 
   return (
@@ -51,6 +60,25 @@ export function ProductionPage() {
       />
 
       <OrderFocusBar />
+
+      {ready.data?.items.length ? (
+        <Card className="ready-orders">
+          <SectionTitle
+            title="待接生产订单"
+            hint="采购已全部到货，可直接接单生产；接单后订单进入生产并出现在「我的任务」中。"
+          />
+          <div className="tablet-grid">
+            {ready.data.items.map((order) => (
+              <ReadyOrderCard
+                key={order.orderId}
+                order={order}
+                departmentId={ready.data?.departmentId ?? null}
+                onDone={refresh}
+              />
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <div className="tablet-summary">
         <div>
@@ -191,6 +219,7 @@ function FeedbackForm({ task, onDone }: { task: ProductionTask; onDone: () => vo
   const [done, setDone] = useState(false);
 
   const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认提交生产反馈？', message: '完成数量会计入生产进度并写入成本，提交后不能直接撤回。' }))) return;
     setError(null);
     setUnknown(false);
     const qty = Number(quantity);

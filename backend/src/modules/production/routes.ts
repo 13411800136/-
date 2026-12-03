@@ -109,12 +109,16 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
   const authenticate = createAuthenticate(db, config);
   const admin = { preHandler: [authenticate, requireAdmin] };
   const production = { preHandler: [authenticate, requireRole('PRODUCTION')] };
+  const productionDispatch = { preHandler: [authenticate, requireRole('ADMIN', 'PRODUCTION')] };
 
-  app.post('/orders/:id/production-orders', admin, async (request, reply) => {
+  app.post('/orders/:id/production-orders', productionDispatch, async (request, reply) => {
     const { id: orderId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
     const input = validate(dispatchSchema, request.body);
     const actor = request.auth!.user;
+    if (actor.role === 'PRODUCTION' && input.departmentId !== actor.departmentId) {
+      throw errors.forbidden('生产人员只能给自己所属部门下发生产任务');
+    }
 
     const result = runIdempotent(
       db,
@@ -304,6 +308,51 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
     );
     reply.header('Idempotent-Replayed', String(result.replayed));
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
+  });
+
+  app.get('/tablet/production/ready-orders', production, async (request, reply) => {
+    const actor = request.auth!.user;
+    if (!actor.departmentId) return ok(reply, request, { items: [] });
+    const rows = db.all<{
+      order_id: string;
+      order_no: string;
+      order_item_id: string;
+      product_name: string;
+      spec: string;
+      quantity: number;
+      due_date: string;
+      assigned: number;
+      rejected: number;
+    }>(
+      `SELECT o.id AS order_id, o.order_no, oi.id AS order_item_id, oi.product_name, oi.spec,
+              oi.quantity, o.due_date,
+              (SELECT COALESCE(SUM(p.quantity), 0) FROM production_orders p WHERE p.order_id = o.id) AS assigned,
+              (SELECT COALESCE(SUM(q.unqualified_qty), 0) FROM qc_records q
+                 JOIN production_orders p2 ON p2.id = q.production_order_id
+                WHERE p2.order_id = o.id AND q.decision IN ('REWORK', 'SCRAP')) AS rejected
+       FROM orders o
+       JOIN order_items oi ON oi.order_id = o.id
+       JOIN purchase_orders po ON po.order_id = o.id
+       JOIN purchase_items pi ON pi.purchase_order_id = po.id
+       WHERE o.status = 'PURCHASING'
+         AND o.cancelled_at IS NULL AND o.deleted_at IS NULL
+         AND COALESCE((SELECT SUM(a.quantity) FROM arrival_records a WHERE a.purchase_item_id = pi.id), 0) >= pi.quantity
+       ORDER BY o.due_date, o.created_at`
+    );
+    const department = db.get<{ name: string }>('SELECT name FROM departments WHERE id = ?', actor.departmentId);
+    const items = rows
+      .map((row) => ({
+        orderId: row.order_id,
+        orderNo: row.order_no,
+        orderItemId: row.order_item_id,
+        productName: row.product_name,
+        spec: row.spec,
+        quantity: row.quantity,
+        dueDate: row.due_date,
+        remaining: Math.max(0, row.quantity + row.rejected - row.assigned)
+      }))
+      .filter((row) => row.remaining > 0);
+    return ok(reply, request, { items, department: department?.name ?? null });
   });
 
   app.get('/tablet/production/my-tasks', production, async (request, reply) => {

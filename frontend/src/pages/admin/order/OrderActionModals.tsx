@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { CheckCircle2, Factory, RotateCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../../lib/api';
+import { confirmWorkflow } from '../../../lib/confirm';
 import { fmtDateTime, fmtMoney, today } from '../../../lib/format';
 import { useIntentKey } from '../../../lib/hooks';
 import type { OrderDetail } from '../../../lib/types';
@@ -114,7 +115,8 @@ export function PurchaseModal({
     return Number.isFinite(qty) && Number.isFinite(price) ? fmtMoney((qty * price).toFixed(2)) : '—';
   }, [quantity, unitPrice]);
 
-  const submit = () => {
+  const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认执行该流程操作？', message: '该操作会推进订单状态并写入时间线与审计记录，提交后不能直接撤销。' }))) return;
     if (!supplierId && !supplierName.trim()) return setFieldError('请选择供应商，或填写新供应商名称');
     if (!partId && !partName.trim()) return setFieldError('请选择采购配件，或填写新采购配件名称');
     if (!/^\d+$/.test(quantity) || Number(quantity) <= 0) return setFieldError('采购数量必须是正整数');
@@ -269,8 +271,41 @@ export function ProductionModal({
   const assignees = employees.filter(
     (employee) => employee.active && employee.role === 'PRODUCTION' && employee.departmentId === departmentId
   );
+  const exhausted = remainingToAssign <= 0;
 
-  const submit = () => {
+  if (exhausted) {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title="下发生产任务"
+        footer={
+          <Button variant="ghost" onClick={onClose}>
+            知道了
+          </Button>
+        }
+      >
+        <div className="stack">
+          <Alert tone="warning" title="该订单生产任务已全部下发">
+            本单共 {item.quantity} 件，已全部拆分为生产任务，剩余可分配 0 件，因此不能继续新增。
+            如果质检判定返工或报废，系统会按不合格数量自动释放补产额度，届时可再次下发补产任务。
+          </Alert>
+          <div className="task-banner">
+            <Factory size={18} />
+            <div>
+              <strong>{item.productName}</strong>
+              <span>
+                订单数量 {item.quantity} 件 · 交期 {orderDueDate}
+              </span>
+            </div>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认执行该流程操作？', message: '该操作会推进订单状态并写入时间线与审计记录，提交后不能直接撤销。' }))) return;
     if (!departmentId) return setFieldError('请选择生产部门');
     if (!processName.trim()) return setFieldError('请填写工艺名称');
     if (!/^\d+$/.test(quantity) || Number(quantity) <= 0) return setFieldError('生产数量必须是正整数');
@@ -457,7 +492,8 @@ export function CancelOrderModal({
   const [unknown, setUnknown] = useState(false);
   const { key } = useIntentKey('cancel-order-');
   const action = useActionState(onDone);
-  const submit = () => {
+  const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认执行该流程操作？', message: '该操作会推进订单状态并写入时间线与审计记录，提交后不能直接撤销。' }))) return;
     if (reason.trim().length < 2) {
       setError('请填写至少 2 个字符的撤销原因');
       return;
@@ -657,7 +693,8 @@ export function WithdrawOrderModal({
   const { key } = useIntentKey('order-withdraw-');
   const action = useActionState(onDone);
 
-  const submit = () => {
+  const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认执行该流程操作？', message: '该操作会推进订单状态并写入时间线与审计记录，提交后不能直接撤销。' }))) return;
     if (reason.trim().length < 4) {
       setError('请填写至少 4 个字的撤回原因');
       return;
@@ -726,7 +763,8 @@ export function DeleteOrderModal({
   const { key } = useIntentKey('order-delete-');
   const action = useActionState(onDone);
 
-  const submit = () => {
+  const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认执行该流程操作？', message: '该操作会推进订单状态并写入时间线与审计记录，提交后不能直接撤销。' }))) return;
     void action.run(
       () => api.delete(`/orders/${orderId}`, key),
       '订单已删除',

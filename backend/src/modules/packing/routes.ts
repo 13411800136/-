@@ -9,7 +9,7 @@ import { ok } from '../../common/http.js';
 import { requireIdempotencyKey, runIdempotent } from '../../common/idempotency.js';
 import { nowIso } from '../../common/time.js';
 import { idParam, positiveInt, shortText, validate } from '../../common/validation.js';
-import type { AppContext } from '../../common/types.js';
+import type { AppContext, AuthUser } from '../../common/types.js';
 import {
   assertOrderActive,
   assertOrderStatus,
@@ -47,8 +47,9 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
   const authenticate = createAuthenticate(db, config);
   const admin = { preHandler: [authenticate, requireAdmin] };
   const packingRole = { preHandler: [authenticate, requireRole('PACKING')] };
+  const packingDispatch = { preHandler: [authenticate, requireRole('ADMIN', 'PACKING')] };
 
-  app.post('/orders/:id/dispatch-packing', admin, async (request, reply) => {
+  app.post('/orders/:id/dispatch-packing', packingDispatch, async (request, reply) => {
     const { id: orderId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
     const actor = request.auth!.user;
@@ -88,7 +89,41 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
 
+  /** 部门自助推进：质检放行后包装队列自动接收，无需管理员再点“下发包装”。 */
+  function autoPullPackingQueue(actor: AuthUser): void {
+    const rows = db.all<{ order_id: string; released: number; packed: number }>(
+      `SELECT o.id AS order_id,
+              (SELECT COALESCE(SUM(q.qualified_qty), 0) FROM qc_records q
+                 JOIN production_orders p ON p.id = q.production_order_id
+                WHERE p.order_id = o.id AND q.decision IS NOT NULL) AS released,
+              (SELECT COALESCE(SUM(pr.quantity), 0) FROM packing_records pr WHERE pr.order_id = o.id) AS packed
+       FROM orders o
+       WHERE o.status = 'QC_DONE' AND o.cancelled_at IS NULL AND o.deleted_at IS NULL`
+    );
+    for (const row of rows) {
+      if (row.released <= row.packed) continue;
+      const updated = db.run(
+        'UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+        'PACKING',
+        nowIso(),
+        row.order_id,
+        'QC_DONE'
+      );
+      if (Number(updated.changes) !== 1) continue;
+      addTimeline(db, {
+        orderId: row.order_id,
+        eventType: 'PACKING_DISPATCHED',
+        actor,
+        resourceType: 'ORDER',
+        resourceId: row.order_id,
+        quantity: row.released - row.packed,
+        payload: { auto: true, reason: '质检放行，包装队列自动接收' }
+      });
+    }
+  }
+
   app.get('/tablet/packing/queue', packingRole, async (request, reply) => {
+    autoPullPackingQueue(request.auth!.user);
     const rows = db.all<PackingQueueRow>(
       `SELECT o.id AS order_id, o.order_no, oi.product_name, oi.spec, oi.quantity AS ordered_qty, o.due_date,
               COALESCE((SELECT SUM(q.qualified_qty) FROM qc_records q

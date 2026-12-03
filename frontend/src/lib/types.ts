@@ -87,6 +87,7 @@ export interface OperationSummary {
   quantities: QuantityState;
   allowedActions: AllowedAction[];
   nextStep: string;
+  remainingToAssign: number;
   canCancel: boolean;
   cancelDeadline: string | null;
   cancelledAt: string | null;

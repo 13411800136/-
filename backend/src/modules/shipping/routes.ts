@@ -9,7 +9,7 @@ import { ok } from '../../common/http.js';
 import { requireIdempotencyKey, runIdempotent } from '../../common/idempotency.js';
 import { nowIso } from '../../common/time.js';
 import { idParam, positiveInt, shortText, validate } from '../../common/validation.js';
-import type { AppContext } from '../../common/types.js';
+import type { AppContext, AuthUser } from '../../common/types.js';
 import {
   assertOrderActive,
   assertOrderStatus,
@@ -31,8 +31,40 @@ export async function registerShippingRoutes(app: FastifyInstance, ctx: AppConte
   const authenticate = createAuthenticate(db, config);
   const admin = { preHandler: [authenticate, requireAdmin] };
   const logistics = { preHandler: [authenticate, requireRole('LOGISTICS')] };
+  const shipmentTrigger = { preHandler: [authenticate, requireRole('ADMIN', 'LOGISTICS')] };
+
+  /** 部门自助推进：包装完成后物流队列自动接收，无需管理员再点“确认发货”。 */
+  function autoPullShippingQueue(actor: AuthUser): void {
+    const rows = db.all<{ order_id: string; ordered: number; packed: number; shipped: number }>(
+      `SELECT o.id AS order_id, oi.quantity AS ordered,
+              (SELECT COALESCE(SUM(pr.quantity), 0) FROM packing_records pr WHERE pr.order_id = o.id) AS packed,
+              (SELECT COALESCE(SUM(s.quantity), 0) FROM shipment_records s WHERE s.order_id = o.id) AS shipped
+       FROM orders o JOIN order_items oi ON oi.order_id = o.id
+       WHERE o.status = 'PACKING' AND o.cancelled_at IS NULL AND o.deleted_at IS NULL`
+    );
+    for (const row of rows) {
+      if (row.packed < row.ordered || row.packed <= row.shipped) continue;
+      const updated = db.run(
+        'UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+        'SHIPPING',
+        nowIso(),
+        row.order_id,
+        'PACKING'
+      );
+      if (Number(updated.changes) !== 1) continue;
+      addTimeline(db, {
+        orderId: row.order_id,
+        eventType: 'SHIPMENT_TRIGGERED',
+        actor,
+        resourceType: 'ORDER',
+        resourceId: row.order_id,
+        payload: { auto: true, reason: '包装完成，物流队列自动接收' }
+      });
+    }
+  }
 
   app.get('/tablet/logistics/queue', logistics, async (request, reply) => {
+    autoPullShippingQueue(request.auth!.user);
     const arrivals = db.all<{
       order_id: string;
       order_no: string;
@@ -177,7 +209,7 @@ export async function registerShippingRoutes(app: FastifyInstance, ctx: AppConte
     });
   });
 
-  app.post('/orders/:id/trigger-shipment', admin, async (request, reply) => {
+  app.post('/orders/:id/trigger-shipment', shipmentTrigger, async (request, reply) => {
     const { id: orderId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
     const actor = request.auth!.user;

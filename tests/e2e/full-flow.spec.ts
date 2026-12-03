@@ -23,7 +23,21 @@ async function logout(page: Page): Promise<void> {
   await page.waitForURL('**/login');
 }
 
+async function confirmIfPresent(page: Page): Promise<void> {
+  const confirm = page.locator('.confirm-ok');
+  if ((await confirm.count()) > 0) {
+    await confirm.first().click();
+    await page.waitForTimeout(200);
+  }
+}
+
 async function closeDialog(page: Page): Promise<void> {
+  // 流程操作有二次确认；若确认框出现，先确认再等待原弹窗关闭。
+  const confirm = page.locator('.confirm-ok');
+  if ((await confirm.count()) > 0) {
+    await confirm.first().click();
+    await page.waitForTimeout(200);
+  }
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 }
@@ -66,6 +80,7 @@ test('管理员建单 → 物流到货 → 生产 → 品控 → 包装 → 发�
   await page.screenshot({ path: join(EVIDENCE, '03-logistics-queue.png'), fullPage: true });
   const arrivalCard = page.locator('.tablet-task').filter({ hasText: orderNo });
   await arrivalCard.getByRole('button', { name: '确认登记到货' }).click();
+  await confirmIfPresent(page);
   await expect(page.getByText('到货已登记').first()).toBeVisible();
   await page.waitForTimeout(900);
   await logout(page);
@@ -91,6 +106,7 @@ test('管理员建单 → 物流到货 → 生产 → 品控 → 包装 → 发�
     .filter({ hasText: orderNo })
     .getByRole('button', { name: '提交生产反馈' })
     .click();
+  await confirmIfPresent(page);
   await expect(page.getByText('生产反馈已提交').first()).toBeVisible();
   await page.waitForTimeout(900);
   await logout(page);
@@ -110,6 +126,7 @@ test('管理员建单 → 物流到货 → 生产 → 品控 → 包装 → 发�
     .filter({ hasText: orderNo })
     .getByRole('button', { name: '确认全检合格并提交' })
     .click();
+  await confirmIfPresent(page);
   await expect(page.getByText('质检结果已录入').first()).toBeVisible();
   await page.waitForTimeout(900);
   await logout(page);
@@ -136,6 +153,7 @@ test('管理员建单 → 物流到货 → 生产 → 品控 → 包装 → 发�
     .filter({ hasText: orderNo })
     .getByRole('button', { name: '确认提交包装' })
     .click();
+  await confirmIfPresent(page);
   await expect(page.getByText('包装记录已提交').first()).toBeVisible();
   await page.waitForTimeout(900);
   await logout(page);
@@ -157,6 +175,7 @@ test('管理员建单 → 物流到货 → 生产 → 品控 → 包装 → 发�
     .filter({ hasText: orderNo })
     .getByRole('button', { name: '确认登记发货' })
     .click();
+  await confirmIfPresent(page);
   await expect(page.getByText('发货已登记').first()).toBeVisible();
   await page.waitForTimeout(900);
   await logout(page);

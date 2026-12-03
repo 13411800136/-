@@ -4,6 +4,7 @@ import { createAuthenticate, requireAdmin } from '../../common/auth.js';
 import { errors } from '../../common/errors.js';
 import { ok, pageMeta } from '../../common/http.js';
 import { validate } from '../../common/validation.js';
+import { auditArchiveHandler } from './archive.js';
 import type { AppContext } from '../../common/types.js';
 
 const auditQuery = z.object({
@@ -83,6 +84,8 @@ export async function registerAuditRoutes(app: FastifyInstance, ctx: AppContext)
       pagination: pageMeta(total?.count ?? 0, query.page, query.pageSize)
     });
   });
+
+  app.post('/audit-logs/archive', admin, auditArchiveHandler(ctx));
 
   app.delete('/audit-logs/:id', admin, async () => {
     throw errors.feature('审计日志为受保护记录，任何角色都不能删除或修改');

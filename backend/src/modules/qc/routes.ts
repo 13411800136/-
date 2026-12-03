@@ -9,7 +9,7 @@ import { ok } from '../../common/http.js';
 import { requireIdempotencyKey, runIdempotent } from '../../common/idempotency.js';
 import { nowIso } from '../../common/time.js';
 import { idParam, nonNegativeInt, positiveInt, shortText, validate } from '../../common/validation.js';
-import type { AppContext } from '../../common/types.js';
+import type { AppContext, AuthUser } from '../../common/types.js';
 import {
   assertOrderActive,
   assertOrderStatus,
@@ -49,8 +49,10 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
   const authenticate = createAuthenticate(db, config);
   const admin = { preHandler: [authenticate, requireAdmin] };
   const qcRole = { preHandler: [authenticate, requireRole('QC')] };
+  const qcDispatch = { preHandler: [authenticate, requireRole('ADMIN', 'QC', 'PRODUCTION')] };
+  const qcDecision = { preHandler: [authenticate, requireRole('ADMIN', 'QC')] };
 
-  app.post('/orders/:id/dispatch-qc', admin, async (request, reply) => {
+  app.post('/orders/:id/dispatch-qc', qcDispatch, async (request, reply) => {
     const { id: orderId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
     const actor = request.auth!.user;
@@ -117,7 +119,49 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
 
+  /** 部门自助推进：生产全部完成后，质检队列自动接收，无需管理员再点“下发质检”。 */
+  function autoPullQcQueue(actor: AuthUser): void {
+    const candidates = db.all<{
+      order_id: string;
+      item_qty: number;
+      assigned: number;
+      incomplete: number;
+      pending_decision: number;
+    }>(
+      `SELECT o.id AS order_id, oi.quantity AS item_qty,
+              (SELECT COALESCE(SUM(p.quantity), 0) FROM production_orders p WHERE p.order_id = o.id) AS assigned,
+              (SELECT COUNT(*) FROM production_orders p WHERE p.order_id = o.id
+                 AND p.quantity > (SELECT COALESCE(SUM(f.quantity), 0) FROM production_feedbacks f
+                                   WHERE f.production_order_id = p.id)) AS incomplete,
+              (SELECT COUNT(*) FROM qc_records q
+                 JOIN production_orders p2 ON p2.id = q.production_order_id
+                WHERE p2.order_id = o.id AND q.decision IS NULL) AS pending_decision
+       FROM orders o JOIN order_items oi ON oi.order_id = o.id
+       WHERE o.status = 'IN_PRODUCTION' AND o.cancelled_at IS NULL AND o.deleted_at IS NULL`
+    );
+    for (const row of candidates) {
+      if (row.assigned < row.item_qty || row.incomplete > 0 || row.pending_decision > 0) continue;
+      const updated = db.run(
+        'UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+        'PENDING_QC',
+        nowIso(),
+        row.order_id,
+        'IN_PRODUCTION'
+      );
+      if (Number(updated.changes) !== 1) continue;
+      addTimeline(db, {
+        orderId: row.order_id,
+        eventType: 'QC_DISPATCHED',
+        actor,
+        resourceType: 'ORDER',
+        resourceId: row.order_id,
+        payload: { auto: true, reason: '生产任务全部完成，质检队列自动接收' }
+      });
+    }
+  }
+
   app.get('/tablet/qc/queue', qcRole, async (request, reply) => {
+    autoPullQcQueue(request.auth!.user);
     const rows = db.all<QcQueueRow>(
       `SELECT p.id AS production_order_id, o.id AS order_id, o.order_no, oi.product_name, oi.spec,
               p.quantity AS task_quantity, p.process_name, d.name AS department_name, o.due_date,
@@ -316,7 +360,7 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
 
-  app.post('/qc-records/:id/decision', admin, async (request, reply) => {
+  app.post('/qc-records/:id/decision', qcDecision, async (request, reply) => {
     const { id: qcId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);
     const input = validate(decisionSchema, request.body);

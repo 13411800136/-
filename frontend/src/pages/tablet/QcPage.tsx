@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, RefreshCw, ShieldCheck } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
+import { confirmWorkflow } from '../../lib/confirm';
 import { fmtDate, fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { QcHistoryItem, QcTask } from '../../lib/types';
@@ -38,7 +39,7 @@ export function QcPage() {
       <PageHeader
         eyebrow="QUALITY CONTROL"
         title="质检队列"
-        description="录入检验结果不等于放行。有不合格品时如实上报，由管理员决定返工或报废；补产复检通过后才进入包装。"
+        description="品控录入结果并自行处置放行、返工或报废；管理员可复核。补产复检通过后自动进入包装。"
         actions={
           <Button variant="secondary" size="sm" icon={<RefreshCw size={15} />} onClick={refreshAll}>
             刷新队列
@@ -62,7 +63,7 @@ export function QcPage() {
         <div>
           <CheckCircle2 size={18} />
           <span>放行权限</span>
-          <strong className="small">管理员</strong>
+          <strong className="small">品控 + 管理员</strong>
         </div>
       </div>
 
@@ -122,10 +123,10 @@ export function QcPage() {
         </div>
         )
       ) : (
-        <QcHistoryView data={history.data} loading={history.loading} error={history.error} onRetry={history.reload} />
+        <QcHistoryView data={history.data} loading={history.loading} error={history.error} onRetry={history.reload} onDecided={refreshAll} />
       )}
       <p className="page-footnote">
-        不合格必须如实上报：管理员会决定返工或报废，不合格数量不会计入可包装量；补产并复检通过后才能继续。
+        不合格必须如实上报：品控可直接判定返工或报废，不合格数量不会计入可包装量；补产并复检通过后自动进入包装。
       </p>
     </div>
   );
@@ -135,13 +136,36 @@ function QcHistoryView({
   data,
   loading,
   error,
-  onRetry
+  onRetry,
+  onDecided
 }: {
   data: { items: QcHistoryItem[] } | null;
   loading: boolean;
   error: unknown;
   onRetry: () => void;
+  onDecided: () => void;
 }) {
+  const toast = useToast();
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const decide = async (item: QcHistoryItem, decision: 'PASS' | 'REWORK' | 'SCRAP') => {
+    const label = decision === 'PASS' ? '放行' : decision === 'REWORK' ? '返工' : '报废';
+    if (!(await confirmWorkflow({
+      title: `确认${label}该批质检？`,
+      message: `订单 ${item.orderNo}：合格 ${item.qualifiedQty} 件、不合格 ${item.unqualifiedQty} 件。`,
+      confirmText: `确认${label}`
+    }))) return;
+    setBusyId(item.id);
+    try {
+      await api.post(`/qc-records/${item.id}/decision`, { decision, note: '' }, `qc-decision-${item.id}-${decision}-${crypto.randomUUID()}`);
+      toast.success(`已${label}`, `订单 ${item.orderNo} 的质检结果已更新`);
+      onDecided();
+    } catch (reason) {
+      toast.error('处置失败', errorMessage(reason));
+    } finally {
+      setBusyId(null);
+    }
+  };
   if (loading && !data) return <LoadingState rows={4} />;
   if (error && !data) return <ErrorState error={error} onRetry={onRetry} />;
   if ((data?.items.length ?? 0) === 0) {
@@ -167,6 +191,24 @@ function QcHistoryView({
           </span>
           <span className="muted">{item.inspectorName}</span>
           <span className="muted">{fmtDateTime(item.createdAt)}</span>
+          {item.decision === null ? (
+            <span className="history-actions">
+              {item.unqualifiedQty === 0 ? (
+                <Button size="sm" loading={busyId === item.id} onClick={() => void decide(item, 'PASS')}>
+                  放行
+                </Button>
+              ) : (
+                <>
+                  <Button size="sm" variant="secondary" loading={busyId === item.id} onClick={() => void decide(item, 'REWORK')}>
+                    返工
+                  </Button>
+                  <Button size="sm" variant="danger" loading={busyId === item.id} onClick={() => void decide(item, 'SCRAP')}>
+                    报废
+                  </Button>
+                </>
+              )}
+            </span>
+          ) : null}
         </article>
       ))}
     </div>
@@ -187,6 +229,7 @@ function QcForm({ task, onDone }: { task: QcTask; onDone: () => void }) {
   const qualifiedCount = task.producedQty - (Number.isFinite(badCount) ? badCount : 0);
 
   const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认提交质检结果？', message: '合格与不合格数量会决定放行、返工或报废，请核对实物数量。' }))) return;
     setError(null);
     setUnknown(false);
     if (!/^\d+$/.test(unqualified)) {

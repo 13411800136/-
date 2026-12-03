@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, PackageCheck, RefreshCw, Send, Truck } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
+import { confirmWorkflow } from '../../lib/confirm';
 import { fmtDate, fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { LogisticsHistory, LogisticsQueue } from '../../lib/types';
@@ -248,6 +249,7 @@ function ArrivalForm({ purchaseItemId, remaining, onDone }: { purchaseItemId: st
   const [done, setDone] = useState(false);
 
   const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认登记到货？', message: '到货数量会计入采购到货进度；到齐后生产部门才能接单生产。' }))) return;
     setError(null);
     setUnknown(false);
     const qty = Number(quantity);
@@ -310,6 +312,7 @@ function ShipmentForm({ orderId, remaining, onDone }: { orderId: string; remaini
   const [done, setDone] = useState(false);
 
   const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认登记发货？', message: '发货数量会计入订单发货进度，全部发货后订单自动完成。' }))) return;
     setError(null);
     setUnknown(false);
     const qty = Number(quantity);

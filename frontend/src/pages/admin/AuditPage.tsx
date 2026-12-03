@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
-import { ChevronDown, ChevronRight, ScrollText, Search, ShieldCheck } from 'lucide-react';
-import { api } from '../../lib/api';
+import { Archive, ChevronDown, ChevronRight, ScrollText, Search, ShieldCheck } from 'lucide-react';
+import { api, errorMessage } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
 import type { AuditItem, Pagination } from '../../lib/types';
@@ -9,10 +9,13 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  Field,
   LoadingState,
+  Modal,
   PageHeader,
   Select,
-  TextInput
+  TextInput,
+  useToast
 } from '../../components/ui';
 
 const RESOURCE_OPTIONS = [
@@ -31,6 +34,12 @@ const RESOURCE_OPTIONS = [
   ['SESSION', '会话']
 ] as const;
 
+function defaultArchiveMonth(): string {
+  const now = new Date(Date.now() - 8 * 60 * 60 * 1000);
+  const previous = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  return `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 export function AuditPage() {
   useDocumentTitle('审计日志');
   const [keywordInput, setKeywordInput] = useState('');
@@ -39,6 +48,28 @@ export function AuditPage() {
   const [result, setResult] = useState('');
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const toast = useToast();
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveMonth, setArchiveMonth] = useState(defaultArchiveMonth);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+
+  const archiveLogs = async () => {
+    setArchiveError(null);
+    if (!archiveMonth) return setArchiveError('请选择要归档的月份');
+    setArchiveBusy(true);
+    try {
+      const result = await api.post<{ month: string; count: number; xlsxPath: string }>('/audit-logs/archive', {
+        month: archiveMonth
+      });
+      toast.success('审计日志已归档', `${result.month} · ${result.count} 条 → ${result.xlsxPath}`);
+      setArchiveOpen(false);
+    } catch (reason) {
+      setArchiveError(errorMessage(reason));
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
 
   const audit = useAsync<{ items: AuditItem[]; pagination: Pagination }>(
     () =>
@@ -57,9 +88,14 @@ export function AuditPage() {
         title="审计日志"
         description="以自然语言记录谁在什么时候做了什么、对象是谁、结果如何。只追加，不提供修改或删除入口。"
         actions={
-          <span className="hint-chip">
-            <ShieldCheck size={14} /> 只追加记录
-          </span>
+          <div className="page-head-actions">
+            <Button variant="secondary" size="sm" icon={<Archive size={15} />} onClick={() => setArchiveOpen(true)}>
+              归档日志
+            </Button>
+            <span className="hint-chip">
+              <ShieldCheck size={14} /> 只追加记录
+            </span>
+          </div>
         }
       />
 
@@ -219,6 +255,40 @@ export function AuditPage() {
         </>
       )}
       <p className="page-footnote">审计中的密码、令牌、Cookie、salt/hash 等字段已在写入前脱敏；页面只读。</p>
+
+      <Modal
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        title="归档审计日志"
+        subtitle="按月份导出 CSV 与 Excel，写入「系统设置」中配置的归档目录；归档不会删除或修改日志。"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setArchiveOpen(false)}>
+              取消
+            </Button>
+            <Button loading={archiveBusy} onClick={() => void archiveLogs()}>
+              确认归档
+            </Button>
+          </>
+        }
+      >
+        <div className="stack">
+          <Field label="归档月份" hint="默认上个月；可重复归档同一月份，文件会被覆盖更新。">
+            <TextInput type="month" value={archiveMonth} onChange={(event) => setArchiveMonth(event.target.value)} />
+          </Field>
+          {archiveError ? <p className="field-error">{archiveError}</p> : null}
+          <p className="muted-note">
+            输出文件：<code>
+              {'{月份}-审计日志.xlsx'}
+            </code>{' '}
+            与{' '}
+            <code>
+              {'{月份}-审计日志.csv'}
+            </code>
+            ，可在系统设置页查看当前归档目录。
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

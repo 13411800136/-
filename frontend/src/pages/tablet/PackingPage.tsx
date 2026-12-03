@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, PackageCheck, RefreshCw } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
+import { confirmWorkflow } from '../../lib/confirm';
 import { fmtDate, fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle, useIntentKey, useOrderFocus } from '../../lib/hooks';
 import type { PackingHistoryItem, PackingTask } from '../../lib/types';
@@ -176,6 +177,7 @@ function PackingForm({ task, onDone }: { task: PackingTask; onDone: () => void }
   const [done, setDone] = useState(false);
 
   const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认提交包装记录？', message: '包装数量会推进订单进度，达到订单总量后自动进入发货队列。' }))) return;
     setError(null);
     setUnknown(false);
     const qty = Number(quantity);

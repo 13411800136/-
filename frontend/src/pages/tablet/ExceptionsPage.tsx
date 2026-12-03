@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw, Send } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
+import { confirmWorkflow } from '../../lib/confirm';
 import { fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
 import type { ExceptionItem } from '../../lib/types';
@@ -47,6 +48,7 @@ export function TabletExceptionsPage() {
   const [success, setSuccess] = useState(false);
 
   const submit = async () => {
+    if (!(await confirmWorkflow({ title: '确认上报异常？', message: '上报后会通知管理员；异常只做协同记录，不会自动修改订单数量。' }))) return;
     setError(null);
     setUnknown(false);
     setSuccess(false);

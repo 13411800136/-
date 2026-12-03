@@ -340,6 +340,7 @@ export interface OperationSummary {
   quantities: QuantityState;
   allowedActions: AllowedAction[];
   nextStep: string;
+  remainingToAssign: number;
   canCancel: boolean;
   cancelDeadline: string | null;
   cancelledAt: string | null;
@@ -368,19 +369,27 @@ export function buildOperationSummary(db: AppDatabase, order: OrderRow): Operati
   const withinCancelWindow = Date.now() <= Date.parse(cancelDeadline(order.created_at));
   const canCancel =
     status === 'PENDING_PURCHASE' && !purchase && !order.cancelled_at && withinCancelWindow;
+  const rejectedRow = db.get<{ qty: number | null }>(
+    `SELECT COALESCE(SUM(q.unqualified_qty), 0) AS qty
+     FROM qc_records q
+     JOIN production_orders p ON p.id = q.production_order_id
+     WHERE p.order_id = ? AND q.decision IN ('REWORK', 'SCRAP')`,
+    order.id
+  );
+  const productionCapacity = item.quantity + (rejectedRow?.qty ?? 0);
+  const remainingToAssign = Math.max(0, productionCapacity - (state.taskQuantity ?? 0));
 
   if (status === 'PENDING_PURCHASE' && !purchase) allowed.push('CREATE_PURCHASE');
   if (status === 'PURCHASING') {
     if (!purchase) allowed.push('CREATE_PURCHASE');
     else if (state.arrived < state.purchased) allowed.push('RECORD_ARRIVAL');
-    else if (productions.length === 0) allowed.push('DISPATCH_PRODUCTION');
+    else if (remainingToAssign > 0) allowed.push('DISPATCH_PRODUCTION');
   }
   if (status === 'IN_PRODUCTION') {
     if (productions.some((production) => production.producedQty < production.quantity)) {
       allowed.push('RECORD_FEEDBACK');
     }
-    const needsMoreOutput = (state.taskQuantity ?? 0) < state.ordered || state.released < state.ordered;
-    if (needsMoreOutput) {
+    if (remainingToAssign > 0) {
       allowed.push('DISPATCH_PRODUCTION');
     }
     if (
@@ -416,6 +425,7 @@ export function buildOperationSummary(db: AppDatabase, order: OrderRow): Operati
     statusLabel: ORDER_STATUS_LABELS[status],
     quantities: state,
     allowedActions: allowed,
+    remainingToAssign,
     nextStep: nextStepOf(status, state, hasPurchase),
     canCancel,
     cancelDeadline: canCancel ? cancelDeadline(order.created_at) : null,

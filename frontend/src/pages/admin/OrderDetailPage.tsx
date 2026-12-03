@@ -128,7 +128,7 @@ export function OrderDetailPage() {
   const item = items[0];
   const due = dueLabel(order.dueDate);
   const orderExceptions = (exceptions.data?.items ?? []).filter((exception) => exception.orderId === order.id);
-  const remainingToAssign = Math.max(0, (item?.quantity ?? 0) - production.reduce((sum, task) => sum + task.quantity, 0));
+  const remainingToAssign = summary.remainingToAssign;
   const qcRecord = qc.find((record) => record.decision === null) ?? qc[0];
 
   const refreshAll = () => {
@@ -492,7 +492,7 @@ export function OrderDetailPage() {
           <Card>
             <SectionTitle
               title="质检与放行"
-              hint="品控录入结果，管理员决策；只有 PASS 的合格量可进入包装"
+              hint="品控录入并自行处置，管理员可复核；只有 PASS 的合格量可进入包装"
               action={
                 summary.allowedActions.includes('DECIDE_QC') && qcRecord ? (
                   <Button size="sm" variant="secondary" onClick={() => setModal({ type: 'qcDecision' })}>
