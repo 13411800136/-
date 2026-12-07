@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Download, History, PackagePlus, Search, SlidersHorizontal } from 'lucide-react';
+import { Download, History, PackagePlus, Search, SlidersHorizontal } from 'lucide-react';
 import { api, errorMessage, isUnknownResult } from '../../lib/api';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
 import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
@@ -390,20 +390,25 @@ function AdjustModal({
           <strong>{current}</strong>
         </div>
         <Field label="增减数量" required hint="正数增加、负数减少；减少后不能小于 0">
-          <div className="delta-input">
-            <button type="button" className="delta-step" onClick={() => setDelta(String(Number(delta || '0') - 1))}>
-              <ArrowDownRight size={16} />
-            </button>
-            <TextInput
-              value={delta}
-              inputMode="numeric"
-              onChange={(event) => setDelta(event.target.value)}
-              placeholder="例如 10 或 -3"
-            />
-            <button type="button" className="delta-step" onClick={() => setDelta(String(Number(delta || '0') + 1))}>
-              <ArrowUpRight size={16} />
-            </button>
+          <div className="delta-quick-row">
+            {[-10, -1, 1, 10].map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={`delta-quick${value > 0 ? ' is-plus' : ' is-minus'}`}
+                onClick={() => setDelta(String(Number(delta || '0') + value))}
+                title={`在当前值上 ${value > 0 ? '+' : ''}${value}`}
+              >
+                {value > 0 ? `+${value}` : value}
+              </button>
+            ))}
           </div>
+          <TextInput
+            value={delta}
+            inputMode="numeric"
+            onChange={(event) => setDelta(event.target.value)}
+            placeholder="也可以直接输入，例如 25 或 -8"
+          />
         </Field>
         <Field label="原因" required>
           <TextInput value={reason} onChange={(event) => setReason(event.target.value)} placeholder="例如：验收入库 / 演示领用" maxLength={200} />

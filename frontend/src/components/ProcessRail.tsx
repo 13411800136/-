@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Check, ChevronRight } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
 import type { Role } from '../lib/types';
 
@@ -58,36 +59,54 @@ export function ProcessRail() {
 
   const status = params.get('status') ?? '';
   const active = activeStage(location.pathname, status, user.role);
+  const activeIndex = STAGES.findIndex((stage) => stage.key === active);
   const roleLabel = ROLE_LABELS[user.role];
 
   return (
-    <section className="process-rail" aria-label="订单流程线">
+    <section className="process-rail" aria-label="订单流程">
       <div className="process-rail-head">
-        <span className="process-rail-title">订单流程线</span>
+        <div className="process-rail-title-wrap">
+          <span className="process-rail-kicker">WORKFLOW</span>
+          <strong className="process-rail-title">订单流程</strong>
+        </div>
         <span className="process-rail-identity">
-          当前演示身份 · <strong>{roleLabel}</strong>
+          当前身份 <strong>{roleLabel}</strong>
         </span>
       </div>
-      <div className="process-track">
+      <div className="process-track" role="list">
         {STAGES.map((stage, index) => {
           const canAccess = stage.roles.includes(user.role);
           const to = user.role === 'ADMIN' ? stage.adminTo : stage.roleTo;
-          const isActive = active === stage.key;
+          const state =
+            activeIndex < 0 ? 'idle' : index < activeIndex ? 'done' : index === activeIndex ? 'active' : 'todo';
+          const stateLabel =
+            state === 'done' ? '已完成' : state === 'active' ? '当前阶段' : canAccess ? '待处理' : '不可操作';
           return (
             <Fragment key={stage.key}>
               <button
                 type="button"
-                className={`process-step${isActive ? ' is-active' : ''}${canAccess ? '' : ' is-disabled'}`}
+                role="listitem"
+                className={`process-step is-${state}${canAccess ? '' : ' is-disabled'}`}
                 disabled={!canAccess || !to}
                 title={canAccess ? `进入${stage.label}工作区` : `当前身份不可操作${stage.label}，请切换演示身份`}
+                aria-current={state === 'active' ? 'step' : undefined}
                 onClick={() => {
                   if (to) navigate(to);
                 }}
               >
-                <span className="process-no">{stage.no}</span>
-                <span className="process-label">{stage.label}</span>
+                <span className="process-marker">
+                  {state === 'done' ? <Check size={13} strokeWidth={2.4} /> : stage.no}
+                </span>
+                <span className="process-copy">
+                  <span className="process-label">{stage.label}</span>
+                  <span className="process-state">{stateLabel}</span>
+                </span>
               </button>
-              {index < STAGES.length - 1 ? <span className="process-link" aria-hidden="true" /> : null}
+              {index < STAGES.length - 1 ? (
+                <span className={`process-link${index < activeIndex ? ' is-done' : ''}`} aria-hidden="true">
+                  <ChevronRight size={12} />
+                </span>
+              ) : null}
             </Fragment>
           );
         })}

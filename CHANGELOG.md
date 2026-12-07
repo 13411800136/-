@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.14.0 — 2026-12-08
+
+### 界面设置、流水报表、库存快捷键与流程线重构
+
+- 界面外观：界面风格与明暗模式从顶栏移入「系统设置 → 界面外观」，支持四套风格与自动/白天/夜间；顶栏保留通知与账号菜单，减少干扰。
+- 订单流水：新增月度/年度流水报表，月度展示最近 12 个月、年度展示最近 5 年，含订单数、销售额、成本、利润、毛利率和销售额柱状对比；报表只统计未归档、未删除、未撤销的有效订单。
+- 库存调整：增减数量改为 -10、-1、+1、+10 四个快捷键，仍支持直接输入任意整数。
+- 订单流程线：流程线改为轻卡片胶囊步骤条，显示已完成/当前/待处理状态、身份标签和可点击跳转；订单详情九阶段条补齐连接线、完成态与不适用态。
+- 订单流水/设置等非流程页面不再显示全局流程线，减少干扰。
+- 验证：后端测试 **82/82**、E2E **5/5**、typecheck 与 build 通过。
+
+## v1.13.2 — 2026-12-08
+
+### 视觉打磨、主题 token 收口与重复退出入口清理
+
+- 账号入口收口：删除侧栏左下角重复的退出登录按钮及其确认弹窗，退出登录只保留右上角账号菜单一处入口，避免两套确认流程并存。
+- 表格悬停修复：`tr:hover` 的主色浅底改为 `color-mix(in srgb, var(--primary) 6%, var(--card))`，单元格 `td` 恢复透明；修复夜间模式 `td` 实色 `#3a2f24` 二次遮盖导致的“悬停无反馈”。
+- 主题 token 化：`#fff`/`#fafafa`/`#f5f5f5` 等硬编码表面改为 `var(--card)` / `var(--card-2)`，覆盖按钮、输入框、筛选条、全局搜索、空状态、通知、登录卡与表格表头；浅色与暖纸主题下整页纯白背景数为 0。
+- 语义色修正：`tone-slate`/`tone-amber`/`tone-teal`/`tone-green`/`tone-danger`/`tone-violet`/`tone-orange`/`tone-cyan` 全部改为主题语义 token，另补 `.status-pill.tone-danger` 边框。
+- 焦点反馈：按钮与输入框光晕由写死品牌蓝改为 `var(--btn-shadow)` 与 `color-mix(--primary 14%)`，暗色下同步生效。
+- 排版节奏：筛选条内输入框与下拉统一 13px，与表格正文一致；`.btn-lg` 圆角对齐 `var(--radius)`。
+- 玻璃拟态亮色补齐：`style-presets.css` / `finish-fixes.css` / `settings.css` / `chat.css` 的风格规则缺 `[data-theme]` 限定，把暗色深空蓝底（`rgba(13,19,33,.82)` ~ `rgba(26,35,58,.7)`）与荧光绿、奶油色文字泄漏到亮色主题，看板快捷入口、预警行、艺术卡片、环形图、全局搜索、弹窗、聊天与存储路径出现成片灰色块。在 `theme-system.css` 追加 `html[data-theme='light'][data-style='glass']` 覆盖块（特异性 0,3,1），全部改为白色系半透明表面 + 主题语义文字；`--faint` 由 `#8a99b3`（对比度 2.42~2.88）改为 `#647692`（3.88~4.62）；顶栏头像由暖棕 `#2f2620` 改为品牌蓝。
+- 流程线亮色补正：`html:not([data-style='warm'])` 把流程线文字写死为奶油色 `#f2e8d8` / `#d9cbb5` / `#b7a58c`（为暗色深底设计），在 `line` 与 `sky` 亮色浅底上对比度低至 1.02~1.43。追加 `html[data-theme='light'][data-style='line']` 与 `[data-style='sky']` 覆盖块，改用 `--ink-2` / `--muted` / `--primary-active` 语义 token。
+- 验证补充：8 个主题组合全 DOM 低对比度扫描，`light/glass` 由多处（含 1.06、1.24）降为 **0**；`dark/glass` 关键元素 computed style 与修复前逐项一致（零回归）；`light/warm`、`light/line`、`light/sky` 的 `--faint` 未被污染。
+- 文档：DESIGN.md token 表改为「暖纸 / 夜间」双栏，暂停/悬停与圆角规范同步；design-direction.md 版本与历史表更新；DESIGN.md 与自检清单补充「风格覆盖必须带 `[data-theme]` 限定」与 8 组合低对比度/深色块双扫描要求。
+- 玻璃卡片转品牌蓝：亮色玻璃风格的卡片面原为近白纯灰（`rgba(255,255,255,.62)` 一类），失去“玻璃”应有的主色倾向。快捷入口卡、常用报表卡、库存预警行、生产反馈行改为 `linear-gradient(160deg, rgba(59,111,224,.14), rgba(59,111,224,.06))`，边框 `rgba(59,111,224,.32)`，文字下沉到 `--primary-active`（`#2b58bd`）。图标方块改为纯白瓷片托底，图标色仍沿用各自语义 tone（blue/cyan/indigo/violet/green/orange/slate），保留八项入口的颜色区分。
+- 亮色 token 收尾：`--faint` 由 `#647692` 加深至 `#536276`（在白、纸、侧栏、预警行等 8 种表面上全部 ≥4.62；旧值最差 3.43），`--warning` 由 `#a26b1d` 加深至 `#96621a`。
+- 亮色对比度收尾（`theme-system.css` 03d 块）：`.kpi-ink` 的子元素在 `design.css` 覆盖深绿渐变后仍沿用深底灰绿文字（`#a9b8ae` / `#93a398`，对比度仅 2.02 / 2.58），改回 `--muted` / `--ink` / `--primary-bg`；`.tab-active` 与 `.filter-chip-active` 由 `--primary`（4.42 / 3.62）改为 `--primary-active`（6.21 / 5.08）；玻璃风格下 `.text-link-danger`、`.archive-status.is-bad`、`.chat-avatar.tone-qc` 改为 `#b83f34`（4.70），`.result-ok`、`.chat-avatar.tone-logistics` 改为 `#276b5d`（5.51）。
+- 验证：backend typecheck、frontend typecheck、build、后端测试 **81/81**、E2E **5/5** 通过。
+- UI 复验：`light/glass` 10 个页面（看板、订单、流水、库存、基础数据、异常、消息、通知、审计、设置）全 DOM 低对比度项由 12 降为 **0**；8 组合复扫 `light/glass = 0`、其余组合计数与修复前一致；`dark/glass` 五项基线 computed style 逐项比对零回归。
+- 截图复验：`docs/ui-review-2026-12-08/` 重拍 `dashboard-light-glass.png`、`orders-light-glass.png`、`messages-light-glass.png`、`settings-light-glass.png`、`orders-dark-glass.png`、`account-menu-light.png`、`logout-confirm-light.png`、`modal-light-glass.png`；用户原始问题截图归档为 `before-light-glass-grey.png`。`docs/design-direction.md` 自检清单补 3 条（玻璃卡片主色倾向、软色底文字 ≥4.5、深底配色被覆盖后须换回浅底文字 token）。
+
 ## v1.13.1 — 2026-12-07
 
 ### 顶栏账号菜单
@@ -7,7 +39,7 @@
 - 右上角“系统”头像改为可点击的账号菜单：显示当前姓名、角色与部门。
 - 管理员菜单提供业务看板、通知中心、内部消息、审计日志、系统设置快捷入口；现场角色提供工作台、内部消息、异常上报。
 - 退出登录移入账号菜单，保留下拉确认弹窗。
-- 侧栏原有退出按钮保留，两处入口均需二次确认。
+- 侧栏原有退出按钮保留，两处入口均需二次确认（v1.13.2 已删除侧栏入口，仅保留账号菜单）。
 - 验证：typecheck、build、后端 81/81、E2E 5/5 通过。
 
 ## v1.13.0 — 2026-12-07

@@ -16,8 +16,9 @@ async function login(page: Page, username: string): Promise<void> {
 }
 
 async function logout(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '账号菜单' }).click();
   await page.getByRole('button', { name: '退出登录' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('.confirm-panel');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: '确认退出' }).click();
   await page.waitForURL('**/login');

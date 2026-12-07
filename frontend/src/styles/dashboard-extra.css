@@ -277,11 +277,11 @@
 [data-theme='dark'] .data-table tbody tr:hover td,
 [data-theme='dark'] .data-table tbody tr.row-clickable:hover td,
 [data-theme='dark'] .order-table tbody tr:hover td {
-  background: #3a2f24;
+  background: transparent;
 }
 
 [data-theme='dark'] .data-table tbody tr:has(input[type='checkbox']:checked) td {
-  background: #3a2f24;
+  background: transparent;
 }
 
 [data-theme='dark'] .row-clickable:hover {

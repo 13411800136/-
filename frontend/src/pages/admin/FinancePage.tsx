@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CircleDollarSign, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, BarChart3, CircleDollarSign, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { fmtDateTime, fmtMoney, STATUS_TONE } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
@@ -28,10 +28,26 @@ interface FinanceOrder {
   profitCents: number;
 }
 
+interface PeriodReport {
+  period: string;
+  orders: number;
+  sales: string;
+  purchaseCost: string;
+  productionCost: string;
+  profit: string;
+  margin: string;
+  salesCents: number;
+  purchaseCents: number;
+  productionCents: number;
+  profitCents: number;
+}
+
 interface FinanceSummary {
   generatedAt: string;
   businessDate: string;
   scopeNote: string;
+  periods?: { monthly: PeriodReport[]; yearly: PeriodReport[] };
+  periodScopeNote?: string;
   totals: {
     orders: number;
     cancelledOrders: number;
@@ -53,6 +69,7 @@ export function FinancePage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [refreshing, setRefreshing] = useState(false);
+  const [reportMode, setReportMode] = useState<'monthly' | 'yearly'>('monthly');
   const summary = useAsync<FinanceSummary>(() => api.get('/finance/summary'), []);
 
   const refresh = async () => {
@@ -70,6 +87,10 @@ export function FinancePage() {
   const data = summary.data;
   const totals = data?.totals;
   const maxCents = totals ? Math.max(totals.salesCents, 1) : 1;
+  const reportRows = (reportMode === 'monthly' ? data?.periods?.monthly : data?.periods?.yearly) ?? [];
+  const maxReportSales = Math.max(...reportRows.map((row) => row.salesCents), 1);
+  const currentPeriod = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }).slice(0, reportMode === 'monthly' ? 7 : 4);
+  const reportLabel = (period: string) => (reportMode === 'monthly' ? `${period.slice(5)}月` : `${period}年`);
 
   return (
     <div className="stack-lg">
@@ -183,6 +204,82 @@ export function FinancePage() {
               </div>
             </div>
             <p className="muted-note">{data.scopeNote}</p>
+          </Card>
+
+          <Card className="finance-report-card">
+            <div className="finance-report-head">
+              <div>
+                <h2 className="finance-report-title"><BarChart3 size={17} /> 月度 / 年度流水</h2>
+                <p>{data.periodScopeNote ?? '按创建时间汇总有效订单的销售额、成本与利润。'}</p>
+              </div>
+              <div className="finance-report-switch" role="tablist" aria-label="流水报表周期">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={reportMode === 'monthly'}
+                  className={reportMode === 'monthly' ? 'is-active' : ''}
+                  onClick={() => setReportMode('monthly')}
+                >
+                  月度
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={reportMode === 'yearly'}
+                  className={reportMode === 'yearly' ? 'is-active' : ''}
+                  onClick={() => setReportMode('yearly')}
+                >
+                  年度
+                </button>
+              </div>
+            </div>
+            <div className="finance-report-grid">
+              <div className="finance-report-chart" aria-label={reportMode === 'monthly' ? '最近 12 个月销售额' : '最近 5 年销售额'}>
+                {reportRows.map((row) => (
+                  <div key={row.period} className={`finance-report-bar-row${row.period === currentPeriod ? ' is-current' : ''}`}>
+                    <span className="finance-report-period">{reportLabel(row.period)}</span>
+                    <div className="finance-report-bar-track">
+                      <span
+                        className="finance-report-bar-sales"
+                        style={{ width: `${Math.max(row.salesCents > 0 ? 3 : 0, (row.salesCents / maxReportSales) * 100)}%` }}
+                      />
+                      <span
+                        className="finance-report-bar-profit"
+                        style={{ width: `${Math.max(row.profitCents > 0 ? 2 : 0, (Math.max(0, row.profitCents) / maxReportSales) * 100)}%` }}
+                      />
+                    </div>
+                    <strong>{fmtMoney(row.sales)}</strong>
+                    <span className="finance-report-bar-profit-text">{fmtMoney(row.profit)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="table-wrap finance-report-table-wrap">
+                <table className="data-table finance-report-table">
+                  <thead>
+                    <tr>
+                      <th>期间</th>
+                      <th className="num">订单</th>
+                      <th className="num">销售额</th>
+                      <th className="num">成本合计</th>
+                      <th className="num">利润</th>
+                      <th className="num">毛利率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...reportRows].reverse().map((row) => (
+                      <tr key={row.period} className={row.period === currentPeriod ? 'is-current' : undefined}>
+                        <td><strong>{reportMode === 'monthly' ? row.period : `${row.period} 年`}</strong></td>
+                        <td className="num">{row.orders}</td>
+                        <td className="num money">{fmtMoney(row.sales)}</td>
+                        <td className="num money">{fmtMoney((row.purchaseCents + row.productionCents) / 100)}</td>
+                        <td className={`num money ${row.profitCents < 0 ? 'negative' : ''}`}>{fmtMoney(row.profit)}</td>
+                        <td className="num">{row.margin}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </Card>
 
           <Card>

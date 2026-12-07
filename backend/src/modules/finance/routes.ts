@@ -24,6 +24,86 @@ interface FinanceRow {
  * 订单流水：所有金额来自当前业务表实时汇总，不做缓存与预计算表。
  * 撤销订单单独列出但不计入合计，避免污染利润口径。
  */
+
+interface PeriodAggregate {
+  period: string;
+  orders: number;
+  salesCents: number;
+  purchaseCents: number;
+  productionCents: number;
+}
+
+function beijingPeriod(iso: string, granularity: 'month' | 'year'): string {
+  const shifted = new Date(Date.parse(iso) + 8 * 60 * 60 * 1000);
+  if (granularity === 'year') return String(shifted.getUTCFullYear());
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function recentPeriodKeys(granularity: 'month' | 'year'): string[] {
+  const [yearPart, monthPart] = businessDate().split('-');
+  const year = Number(yearPart ?? '1970');
+  const month = Number(monthPart ?? '1');
+  const count = granularity === 'month' ? 12 : 5;
+  return Array.from({ length: count }, (_, index) => {
+    if (granularity === 'year') return String(year - (count - 1 - index));
+    const date = new Date(Date.UTC(year, month - 1 - (count - 1 - index), 1));
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+}
+
+function buildPeriodReport(
+  rows: FinanceRow[],
+  granularity: 'month' | 'year'
+): Array<{
+  period: string;
+  orders: number;
+  sales: string;
+  purchaseCost: string;
+  productionCost: string;
+  profit: string;
+  margin: string;
+  salesCents: number;
+  purchaseCents: number;
+  productionCents: number;
+  profitCents: number;
+}> {
+  const keys = recentPeriodKeys(granularity);
+  const aggregates = new Map<string, PeriodAggregate>(
+    keys.map((period) => [period, { period, orders: 0, salesCents: 0, purchaseCents: 0, productionCents: 0 }])
+  );
+  for (const row of rows) {
+    if (row.cancelled_at) continue;
+    const period = beijingPeriod(row.created_at, granularity);
+    const aggregate = aggregates.get(period);
+    if (!aggregate) continue;
+    aggregate.orders += 1;
+    aggregate.salesCents += row.sales_cents;
+    aggregate.purchaseCents += row.purchase_cents;
+    aggregate.productionCents += row.production_cents;
+  }
+  return keys.map((period) => {
+    const aggregate = aggregates.get(period)!;
+    const profit = computeProfit({
+      salesCents: aggregate.salesCents,
+      purchaseCents: aggregate.purchaseCents,
+      productionCents: aggregate.productionCents
+    });
+    return {
+      period,
+      orders: aggregate.orders,
+      sales: formatCents(aggregate.salesCents),
+      purchaseCost: formatCents(aggregate.purchaseCents),
+      productionCost: formatCents(aggregate.productionCents),
+      profit: formatCents(profit.profitCents),
+      margin: profit.marginPercent,
+      salesCents: aggregate.salesCents,
+      purchaseCents: aggregate.purchaseCents,
+      productionCents: aggregate.productionCents,
+      profitCents: profit.profitCents
+    };
+  });
+}
+
 export async function registerFinanceRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { db, config } = ctx;
   const authenticate = createAuthenticate(db, config);
@@ -77,6 +157,12 @@ export async function registerFinanceRoutes(app: FastifyInstance, ctx: AppContex
         productionCents: totals.productionCents,
         profitCents: profit.profitCents
       },
+      periods: {
+        monthly: buildPeriodReport(rows, 'month'),
+        yearly: buildPeriodReport(rows, 'year')
+      },
+      periodScopeNote:
+        '月度报表取最近 12 个月、年度报表取最近 5 年；仅统计未归档、未删除、未撤销的有效订单，按创建时间归属北京月份/年份。',
       orders: rows.map((row) => {
         const breakdown = computeProfit({
           salesCents: row.sales_cents,

@@ -927,3 +927,1139 @@ html[data-theme='dark'] .account-panel {
     padding: 3px;
   }
 }
+
+/* ---------- 03b 玻璃拟态（亮色）：二级/三级元素补齐 ----------
+   style-presets / finish-fixes / settings / chat 里的 glass 规则只写了
+   html[data-style='glass']，深空蓝底色对亮色同样生效；本段用
+   html[data-theme='light'][data-style='glass'] 前缀（最后加载、特异性更高）
+   统一改回白玻璃，并收敛荧光绿与暖棕残留。深色玻璃见上方 03 段，不受影响。 */
+
+html[data-theme='light'][data-style='glass'] {
+  /* 蓝玻璃卡面 / 蓝调行底会略微压低对比度，三级文字下沉到 #536276：
+     在 #fff / #eef4ff / #ebedf4 / #f6f6fa / #f9fbfd / #f1f5fd / #ebf1fc / #d6def2 上
+     依次为 5.54 / 5.02 / 5.32 / 5.77 / 6.00 / 5.67 / 5.15 / 4.62，全部 ≥ 4.5 */
+  --faint: #536276;
+  /* #a26b1d 在 #fff 上 4.51、在 --warning-bg #fff2d9 上仅 4.07；
+     下沉到 #96621a 后为 5.17 / 4.67 */
+  --warning: #96621a;
+}
+
+/* 侧栏头像：--primary 在 --primary-bg 上仅 3.43，改用 primary-active（4.82） */
+html[data-theme='light'][data-style='glass'] .avatar {
+  color: var(--primary-active);
+}
+
+/* 铃铛角标是 #c94f43 底 + 白字，实测仅 4.48；下沉到 #b83f34 提升到 5.42 */
+html[data-theme='light'][data-style='glass'] .topbar-bell .bell-dot {
+  background: #b83f34;
+}
+
+/* 缺货徽标文字在 #fde8e4 上 #c94f43 仅 3.81，下沉到 #b83f34 提升到 4.70 */
+html[data-theme='light'][data-style='glass'] .erp-badge.erp-badge-danger {
+  color: #b83f34;
+}
+
+/* 看板：快捷入口 / 常用报表 —— 主色倾向的蓝玻璃卡面 */
+html[data-theme='light'][data-style='glass'] .erp-quick-item,
+html[data-theme='light'][data-style='glass'] .erp-report-item {
+  border: 1px solid var(--primary-border);
+  background: linear-gradient(160deg, rgba(59, 111, 224, 0.14), rgba(59, 111, 224, 0.06));
+  color: var(--primary-active);
+  box-shadow: none;
+}
+
+html[data-theme='light'][data-style='glass'] .erp-quick-item:hover,
+html[data-theme='light'][data-style='glass'] .erp-report-item:hover {
+  border-color: var(--primary);
+  background: linear-gradient(160deg, rgba(59, 111, 224, 0.22), rgba(59, 111, 224, 0.12));
+  color: var(--primary-active);
+}
+
+/* 库存预警 / 生产反馈行：同一主色倾向，但更淡 */
+html[data-theme='light'][data-style='glass'] .erp-alert-row,
+html[data-theme='light'][data-style='glass'] .erp-production-row {
+  border: 1px solid var(--line);
+  background: rgba(59, 111, 224, 0.07);
+  color: var(--muted);
+  box-shadow: none;
+}
+
+html[data-theme='light'][data-style='glass'] .erp-alert-row:hover,
+html[data-theme='light'][data-style='glass'] .erp-production-row:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-alert-row strong,
+html[data-theme='light'][data-style='glass'] .erp-alert-qty,
+html[data-theme='light'][data-style='glass'] .erp-production-head strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-alert-copy small,
+html[data-theme='light'][data-style='glass'] .erp-alert-qty small,
+html[data-theme='light'][data-style='glass'] .erp-production-head small {
+  color: var(--faint);
+}
+
+/* 市场艺术卡：回归 design.css 的白玻璃原设计 */
+html[data-theme='light'][data-style='glass'] .erp-art-ring {
+  border-color: rgba(59, 111, 224, 0.18);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-art-ring-b {
+  border-color: rgba(59, 111, 224, 0.12);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-art-card {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(231, 241, 255, 0.78));
+  color: var(--erp-blue);
+  box-shadow: 0 18px 38px rgba(59, 111, 224, 0.16);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-art-card small {
+  color: #4a6890;
+}
+
+html[data-theme='light'][data-style='glass'] .erp-art-chip {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.78);
+  color: #4f6f9e;
+}
+
+html[data-theme='light'][data-style='glass'] .erp-eyebrow {
+  color: var(--primary-active);
+}
+
+/* KPI / 快捷入口 / 报表图标：暖棕底色 → 冷色语义组 */
+html[data-theme='light'][data-style='glass'] .erp-kpi-icon.erp-tone-blue,
+html[data-theme='light'][data-style='glass'] .erp-quick-icon.erp-tone-blue,
+html[data-theme='light'][data-style='glass'] .erp-report-icon.erp-tone-blue {
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-tone-cyan {
+  background: var(--cyan-soft);
+  color: var(--cyan);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-tone-indigo {
+  background: color-mix(in srgb, var(--primary) 10%, #ffffff);
+  color: color-mix(in srgb, var(--primary-active) 70%, var(--teal));
+}
+
+html[data-theme='light'][data-style='glass'] .erp-tone-violet {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-tone-green {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-tone-orange {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-tone-slate {
+  background: rgba(30, 55, 90, 0.08);
+  color: var(--muted);
+}
+
+/* 蓝玻璃卡面上的图标：白瓷片托底，图标色仍沿用语义 tone */
+html[data-theme='light'][data-style='glass'] .erp-quick-item .erp-quick-icon,
+html[data-theme='light'][data-style='glass'] .erp-report-item .erp-report-icon {
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(30, 55, 90, 0.08);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-quick-item:hover .erp-quick-icon,
+html[data-theme='light'][data-style='glass'] .erp-report-item:hover .erp-report-icon {
+  background: #ffffff;
+}
+
+/* 折线 / 环图 */
+html[data-theme='light'][data-style='glass'] .erp-chart-label,
+html[data-theme='light'][data-style='glass'] .erp-chart-axis {
+  fill: var(--faint);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-chart-line-sales {
+  stroke: var(--primary);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-chart-line-purchase {
+  stroke: var(--teal);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-chart-dot {
+  fill: var(--card);
+  stroke: var(--primary);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-chart-dot.is-purchase {
+  fill: var(--teal);
+  stroke: var(--teal);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-chart-dot.is-hover {
+  fill: var(--primary);
+  stroke: var(--card);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-seg.is-active {
+  stroke: color-mix(in srgb, var(--primary) 45%, var(--teal));
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-hole {
+  background: #fbfdff;
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-hole strong,
+html[data-theme='light'][data-style='glass'] .erp-donut-total {
+  color: var(--ink);
+  fill: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-label {
+  fill: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-hint {
+  fill: var(--faint);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-legend-row {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-legend-row strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-legend-row small {
+  color: var(--faint);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-donut-legend-row:hover,
+html[data-theme='light'][data-style='glass'] .erp-donut-legend-row.is-hover {
+  background: var(--primary-bg);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-muted-line {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-footnote,
+html[data-theme='light'][data-style='glass'] .erp-legend-inline,
+html[data-theme='light'][data-style='glass'] .erp-chart-hint {
+  color: var(--faint);
+}
+
+/* 图例圆点与进度条：暖棕 → 冷蓝/青 */
+html[data-theme='light'][data-style='glass'] .erp-dot-blue {
+  background: var(--primary);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-dot-cyan {
+  background: var(--teal);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-dot-mid {
+  background: color-mix(in srgb, var(--primary) 55%, #ffffff);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-dot-light {
+  background: color-mix(in srgb, var(--primary) 26%, #ffffff);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-dot-active {
+  background: color-mix(in srgb, var(--primary) 45%, var(--teal));
+}
+
+html[data-theme='light'][data-style='glass'] .erp-progress-track span {
+  background: linear-gradient(90deg, var(--primary), var(--teal));
+}
+
+/* 订单流程线：命中 html:not([data-style='warm']) 的白字/荧光底色 */
+html[data-theme='light'][data-style='glass'] .process-rail-identity {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .process-rail-identity strong {
+  color: var(--primary-active);
+}
+
+html[data-theme='light'][data-style='glass'] .process-no {
+  color: var(--faint);
+}
+
+html[data-theme='light'][data-style='glass'] .process-step {
+  color: var(--ink-2);
+}
+
+html[data-theme='light'][data-style='glass'] .process-step:hover {
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+html[data-theme='light'][data-style='glass'] .process-step.is-active {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary-active);
+  box-shadow: inset 0 0 0 1px var(--primary-border);
+}
+
+html[data-theme='light'][data-style='glass'] .process-link {
+  background: var(--line-strong);
+}
+
+/* 表格 hover：荧光绿 → 品牌淡蓝 */
+html[data-theme='light'][data-style='glass'] .data-table tbody tr:hover {
+  background: var(--primary-bg);
+}
+
+/* 顶栏搜索 */
+html[data-theme='light'][data-style='glass'] .global-search-input input,
+html[data-theme='light'][data-style='glass'] .global-search-input input::placeholder {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .global-search-kbd {
+  border-color: var(--line-strong);
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+/* 弹窗 */
+html[data-theme='light'][data-style='glass'] .modal-backdrop {
+  background: rgba(20, 32, 58, 0.42);
+}
+
+html[data-theme='light'][data-style='glass'] .modal-panel {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--shadow-float);
+}
+
+html[data-theme='light'][data-style='glass'] .modal-header,
+html[data-theme='light'][data-style='glass'] .modal-footer {
+  border-color: var(--line);
+}
+
+html[data-theme='light'][data-style='glass'] .modal-footer {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+html[data-theme='light'][data-style='glass'] .modal-panel input,
+html[data-theme='light'][data-style='glass'] .modal-panel select,
+html[data-theme='light'][data-style='glass'] .modal-panel textarea {
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .modal-panel input::placeholder,
+html[data-theme='light'][data-style='glass'] .modal-panel textarea::placeholder {
+  color: var(--faint);
+}
+
+html[data-theme='light'][data-style='glass'] .modal-panel .btn:not(.btn-primary) {
+  border-color: var(--line-strong);
+  background: var(--card-2);
+  color: var(--ink-2);
+}
+
+html[data-theme='light'][data-style='glass'] .confirm-panel {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+/* 顶栏头像：暖棕深底 → 品牌蓝 */
+html[data-theme='light'][data-style='glass'] .topbar-avatar {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: var(--btn-shadow);
+}
+
+/* 设置页存储路径 */
+html[data-theme='light'][data-style='glass'] .storage-path-row,
+html[data-theme='light'][data-style='glass'] .archive-input-row {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+html[data-theme='light'][data-style='glass'] .storage-path-copy code {
+  background: var(--primary-bg);
+  color: var(--ink-2);
+}
+
+/* 站内沟通 */
+html[data-theme='light'][data-style='glass'] .chat-page {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme='light'][data-style='glass'] .chat-bubble-row:not(.is-mine) .chat-bubble {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--text);
+}
+
+html[data-theme='light'][data-style='glass'] .chat-composer-box,
+html[data-theme='light'][data-style='glass'] .chat-search {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+html[data-theme='light'][data-style='glass'] .chat-bubble-row.is-mine .chat-bubble {
+  color: #ffffff;
+}
+
+html[data-theme='light'][data-style='glass'] .chat-bubble-row.is-mine .chat-bubble-meta {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+html[data-theme='light'][data-style='glass'] .chat-bubble-row.is-mine .chat-order-chip {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+/* ============================================================
+   03c 工位线框 / 蓝天白墙（亮色）：订单流程线补正
+   style-presets.css 的 html:not([data-style='warm']) 组给流程线
+   配了深空底用的奶油色文字，浅色底上不可读；这里按主题收回。
+   ============================================================ */
+
+html[data-theme='light'][data-style='line'] .process-rail,
+html[data-theme='light'][data-style='sky'] .process-rail {
+  color: var(--ink-2);
+}
+
+html[data-theme='light'][data-style='line'] .process-rail-title,
+html[data-theme='light'][data-style='sky'] .process-rail-title {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='line'] .process-rail-identity,
+html[data-theme='light'][data-style='sky'] .process-rail-identity {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='line'] .process-rail-identity strong,
+html[data-theme='light'][data-style='sky'] .process-rail-identity strong {
+  color: var(--primary-active);
+}
+
+html[data-theme='light'][data-style='line'] .process-step,
+html[data-theme='light'][data-style='sky'] .process-step {
+  color: var(--ink-2);
+}
+
+html[data-theme='light'][data-style='line'] .process-step:hover,
+html[data-theme='light'][data-style='sky'] .process-step:hover {
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+html[data-theme='light'][data-style='line'] .process-step.is-active,
+html[data-theme='light'][data-style='sky'] .process-step.is-active {
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--primary-active);
+  box-shadow: inset 0 0 0 1px var(--primary-border);
+}
+
+html[data-theme='light'][data-style='line'] .process-no,
+html[data-theme='light'][data-style='sky'] .process-no {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='line'] .process-link,
+html[data-theme='light'][data-style='sky'] .process-link {
+  border-top-color: var(--line-strong);
+}
+
+/* ============================================================
+   03d 亮色文字对比度收尾
+   只调文字色，不动底色/尺寸/动效；--primary / --success / --error
+   同时被用作按钮背景（design.css .btn-danger、.btn-primary 等），
+   因此不能直接改 token 值，只能按选择器下沉文字色。
+   ============================================================ */
+
+/* 预计利润卡：global.css 的深绿渐变被 design.css 的 background:#fff 覆盖，
+   但子元素文字仍是深底配色 → 白底上 label 2.02 / foot 2.58 */
+html[data-theme='light'] .kpi-ink .kpi-label,
+html[data-theme='light'] .kpi-ink .kpi-foot {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .kpi-ink .kpi-value {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .kpi-ink .kpi-icon {
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+/* 选中页签 / 选中筛选：--primary 在浅蓝底上只有 4.42 / 3.62 */
+html[data-theme='light'] .tab-active {
+  color: var(--primary-active);
+}
+
+html[data-theme='light'] .filter-chip-active {
+  color: var(--primary-active);
+}
+
+/* 玻璃亮色：语义色落在对应软色底上不足 4.5，
+   逐项下沉到 #b83f34（危险）/ #276b5d（成功） */
+html[data-theme='light'][data-style='glass'] .text-link-danger,
+html[data-theme='light'][data-style='glass'] .archive-status.is-bad,
+html[data-theme='light'][data-style='glass'] .chat-avatar.tone-qc {
+  color: #b83f34;
+}
+
+html[data-theme='light'][data-style='glass'] .result-ok,
+html[data-theme='light'][data-style='glass'] .chat-avatar.tone-logistics {
+  color: #276b5d;
+}
+
+/* ---------- 06 订单流程线重构：轻卡片 + 胶囊步骤 ---------- */
+
+html[data-style][data-theme] .process-rail {
+  margin-bottom: 16px;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+}
+
+html[data-style][data-theme] .process-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.process-rail-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.process-rail-kicker {
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+html[data-style][data-theme] .process-rail-title {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+html[data-style][data-theme] .process-rail-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--primary-border);
+  border-radius: 999px;
+  background: var(--primary-bg);
+  color: var(--primary-active);
+  font-size: 10.5px;
+}
+
+html[data-style][data-theme] .process-rail-identity strong {
+  color: inherit;
+  font-weight: 600;
+}
+
+html[data-style][data-theme] .process-track {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  padding: 2px 0 3px;
+  scrollbar-width: thin;
+}
+
+html[data-style][data-theme] .process-step {
+  display: inline-flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 9px 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+html[data-style][data-theme] .process-step:hover {
+  border-color: var(--line-strong);
+  background: var(--card-2);
+  color: var(--text);
+}
+
+html[data-style][data-theme] .process-step:active {
+  transform: translateY(1px);
+}
+
+html[data-style][data-theme] .process-step.is-active {
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+  color: var(--primary-active);
+  box-shadow: none;
+}
+
+html[data-style][data-theme] .process-step.is-done {
+  color: var(--success);
+}
+
+html[data-style][data-theme] .process-step.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.process-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--card-2);
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+html[data-style][data-theme] .process-step.is-done .process-marker {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+html[data-style][data-theme] .process-step.is-active .process-marker {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.process-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+html[data-style][data-theme] .process-label {
+  color: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+html[data-style][data-theme] .process-state {
+  color: var(--faint);
+  font-size: 9.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+html[data-style][data-theme] .process-step.is-active .process-state {
+  color: var(--primary-active);
+}
+
+html[data-style][data-theme] .process-step.is-done .process-state {
+  color: var(--success);
+}
+
+html[data-style][data-theme] .process-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 18px;
+  min-width: 12px;
+  margin: 0 1px;
+  border-top: 0;
+  background: transparent;
+  color: var(--line-strong);
+}
+
+html[data-style][data-theme] .process-link.is-done {
+  color: var(--success);
+}
+
+@media (max-width: 900px) {
+  html[data-style][data-theme] .process-rail {
+    padding: 10px 12px 12px;
+  }
+
+  html[data-style][data-theme] .process-rail-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  html[data-style][data-theme] .process-step {
+    min-height: 40px;
+    padding-right: 7px;
+  }
+
+  html[data-style][data-theme] .process-state {
+    display: none;
+  }
+}
+
+/* ---------- 07 订单详情九阶段流程条优化 ---------- */
+
+.stage-stepper {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  overflow-x: auto;
+  padding: 8px 2px 4px;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1 0 96px;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.stage-marker {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.stage-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--faint);
+}
+
+.stage-done .stage-icon {
+  border-color: var(--success);
+  background: var(--success);
+  color: #ffffff;
+}
+
+.stage-active .stage-icon {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.stage-not_applicable .stage-icon {
+  border-style: dashed;
+  background: transparent;
+  color: var(--faint);
+}
+
+.stage-connector {
+  display: none;
+}
+
+.stage:not(:last-child)::after {
+  position: absolute;
+  top: 17px;
+  left: calc(50% + 23px);
+  width: calc(100% - 46px);
+  height: 2px;
+  background: var(--line);
+  content: '';
+}
+
+.stage-done:not(:last-child)::after {
+  background: var(--success);
+}
+
+.stage-active:not(:last-child)::after {
+  background: linear-gradient(90deg, var(--primary), var(--line));
+}
+
+.stage-done .stage-connector {
+  background: var(--success);
+}
+
+.stage-active .stage-connector {
+  background: linear-gradient(90deg, var(--primary), var(--line));
+}
+
+.stage-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.stage-copy strong {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.2;
+}
+
+.stage-copy small {
+  color: var(--faint);
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+
+.stage-active .stage-copy strong {
+  color: var(--primary-active);
+  font-weight: 650;
+}
+
+.stage-active .stage-copy small {
+  color: var(--primary);
+}
+
+.stage-done .stage-copy strong {
+  color: var(--text);
+}
+
+.stage-not_applicable {
+  opacity: 0.5;
+}
+
+/* ---------- 08 系统设置：界面外观 ---------- */
+
+.settings-style-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.settings-appearance-card .style-card {
+  padding: 10px;
+}
+
+.settings-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-mode-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.settings-mode-copy strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-mode-copy small {
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.settings-modes {
+  flex: none;
+  width: auto;
+}
+
+@media (max-width: 1000px) {
+  .settings-style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .settings-mode-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .settings-modes {
+    width: 100%;
+  }
+
+  .settings-modes button {
+    flex: 1;
+  }
+}
+
+/* ---------- 09 库存调整：-10 / -1 / +1 / +10 快捷键 ---------- */
+
+.delta-quick-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.delta-quick {
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.delta-quick:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+.delta-quick:active {
+  transform: translateY(1px);
+}
+
+.delta-quick.is-plus {
+  color: var(--success);
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+
+.delta-quick.is-minus {
+  color: var(--error);
+  border-color: var(--error-border);
+  background: var(--error-bg);
+}
+
+/* ---------- 10 订单流水：月度 / 年度报表 ---------- */
+
+.finance-report-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.finance-report-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.finance-report-title svg {
+  color: var(--primary);
+}
+
+.finance-report-head p {
+  margin: 5px 0 0;
+  color: var(--faint);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.finance-report-switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-2);
+}
+
+.finance-report-switch button {
+  min-width: 56px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.finance-report-switch button:hover {
+  color: var(--text);
+}
+
+.finance-report-switch button.is-active {
+  background: var(--card);
+  color: var(--primary-active);
+  box-shadow: 0 1px 4px rgba(20, 15, 10, 0.1);
+}
+
+.finance-report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.finance-report-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 3px 0;
+}
+
+.finance-report-bar-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 82px 70px;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.finance-report-period {
+  color: var(--faint);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finance-report-bar-row.is-current .finance-report-period {
+  color: var(--primary-active);
+  font-weight: 600;
+}
+
+.finance-report-bar-track {
+  position: relative;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--card-2);
+}
+
+.finance-report-bar-sales {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--primary) 38%, transparent);
+}
+
+.finance-report-bar-profit {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--success);
+}
+
+.finance-report-bar-row strong {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.finance-report-bar-profit-text {
+  color: var(--success);
+  font-size: 10.5px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.finance-report-table-wrap {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.finance-report-table {
+  min-width: 520px;
+}
+
+.finance-report-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card-2);
+}
+
+.finance-report-table tbody tr.is-current td {
+  background: var(--primary-bg);
+}
+
+.finance-report-table tbody tr.is-current td:first-child strong {
+  color: var(--primary-active);
+}
+
+@media (max-width: 1100px) {
+  .finance-report-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finance-report-table-wrap {
+    max-height: 300px;
+  }
+}
+
+@media (max-width: 640px) {
+  .finance-report-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .finance-report-bar-row {
+    grid-template-columns: 38px minmax(0, 1fr) 72px;
+  }
+
+  .finance-report-bar-profit-text {
+    display: none;
+  }
+}

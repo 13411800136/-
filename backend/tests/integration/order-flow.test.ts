@@ -408,3 +408,24 @@ test('各现场岗位都有历史记录，已完成的待办不再出现', async
   const packingQueue = await call(env.app, pack, 'GET', '/tablet/packing/queue');
   assert.equal(packingQueue.json().data.tasks.length, 0);
 });
+
+test('订单流水提供月度与年度报表', async () => {
+  const summary = await call(env.app, admin, 'GET', '/finance/summary');
+  assert.equal(summary.statusCode, 200, summary.body);
+  const data = summary.json().data;
+  assert.equal(data.periods.monthly.length, 12);
+  assert.equal(data.periods.yearly.length, 5);
+  const monthlySales = data.periods.monthly.reduce(
+    (sum: number, row: { salesCents: number }) => sum + row.salesCents,
+    0
+  );
+  const yearlyOrders = data.periods.yearly.reduce(
+    (sum: number, row: { orders: number }) => sum + row.orders,
+    0
+  );
+  assert.equal(monthlySales, data.totals.salesCents);
+  assert.equal(yearlyOrders, data.totals.orders);
+  const current = data.periods.monthly[data.periods.monthly.length - 1];
+  assert.ok(current.orders >= 1, current);
+  assert.ok(current.salesCents > 0, current);
+});

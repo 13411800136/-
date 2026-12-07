@@ -1,0 +1,7 @@
+﻿厂序 v1.14.0 干净环境复核摘要
+时间：2026-12-07 17:37:36
+干净目录：C:\Users\33562\AppData\Local\Temp\ff-cleanroom-v1.14.0-final
+npm ci：0；typecheck：0；后端测试：0；build：0；migrate：0；seed：0
+后端测试：82/82
+迁移：7；合成数据：4 订单、6 用户
+health：200；管理员登录：200

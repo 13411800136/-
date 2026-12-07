@@ -719,35 +719,39 @@ button:disabled {
 }
 
 .status-pill.tone-slate {
-  border-color: #d8ddd8;
+  border-color: var(--line-strong);
 }
 
 .status-pill.tone-amber {
-  border-color: #e8d5a8;
+  border-color: var(--warning-border);
 }
 
 .status-pill.tone-teal {
-  border-color: #bcd9d0;
+  border-color: var(--success-border);
 }
 
 .status-pill.tone-violet {
-  border-color: #d3cae8;
+  border-color: #d9c2d8;
 }
 
 .status-pill.tone-blue {
-  border-color: #c2dce8;
+  border-color: var(--primary-border);
 }
 
 .status-pill.tone-orange {
-  border-color: #ecd0ae;
+  border-color: #eccfae;
 }
 
 .status-pill.tone-cyan {
-  border-color: #bfdedd;
+  border-color: #c6dcd6;
 }
 
 .status-pill.tone-green {
-  border-color: #bfdcc8;
+  border-color: var(--success-border);
+}
+
+.status-pill.tone-danger {
+  border-color: var(--error-border);
 }
 
 .role-badge {
@@ -1198,7 +1202,7 @@ button:disabled {
 }
 
 .row-clickable:hover {
-  background: #fbf7ee;
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
 }
 
 .row-clickable:hover .row-arrow {

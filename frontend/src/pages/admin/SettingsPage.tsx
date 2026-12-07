@@ -2,17 +2,23 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Archive,
+  Check,
   CheckCircle2,
   Copy,
   Database,
   FolderCog,
   FolderOpen,
   HardDrive,
+  Moon,
+  Palette,
   RefreshCw,
   ShieldAlert,
+  Sun,
+  Timer,
   Upload
 } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
+import { STYLE_PRESETS, useTheme, type ThemeMode } from '../../app/ThemeContext';
 import { fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
 import { Button, Card, ErrorState, Field, LoadingState, PageHeader, SectionTitle, useToast } from '../../components/ui';
@@ -50,8 +56,15 @@ function fmtSize(bytes: number): string {
   return `${bytes} B`;
 }
 
+const MODE_OPTIONS: Array<{ id: ThemeMode; label: string; icon: typeof Sun }> = [
+  { id: 'auto', label: '自动', icon: Timer },
+  { id: 'light', label: '白天', icon: Sun },
+  { id: 'dark', label: '夜间', icon: Moon }
+];
+
 export function SettingsPage() {
   useDocumentTitle('系统设置');
+  const { mode, setMode, style, setStyle } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
   const storage = useAsync<StorageInfo>(() => api.get('/settings/storage'), []);
@@ -107,13 +120,69 @@ export function SettingsPage() {
     <div className="stack-lg settings-page">
       <PageHeader
         title="系统设置"
-        description="查看所有数据存放路径，并切换已完成订单的月度归档目录。路径修改后立即生效，不需要重启服务。"
+        description="设置界面风格与明暗模式，查看所有数据存放路径，并切换已完成订单的月度归档目录。外观设置只保存在本机，路径修改后立即生效。"
         actions={
           <Button variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void storage.reload()}>
             刷新
           </Button>
         }
       />
+
+      <Card className="settings-appearance-card">
+        <SectionTitle
+          title="界面外观"
+          hint="选择界面风格与明暗模式；设置只保存在当前浏览器，不影响其他账号。"
+          action={
+            <span className="hint-chip">
+              <Palette size={14} /> 本机外观
+            </span>
+          }
+        />
+        <div className="settings-style-grid style-grid">
+          {STYLE_PRESETS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`style-card${item.id === style ? ' is-active' : ''}`}
+              onClick={() => setStyle(item.id)}
+              aria-pressed={item.id === style}
+            >
+              <span className="style-swatches">
+                {item.swatches.map((color) => (
+                  <i key={color} style={{ background: color }} />
+                ))}
+              </span>
+              <span className="style-copy">
+                <strong>{item.label}</strong>
+                <small>{item.note}</small>
+              </span>
+              {item.id === style ? <Check size={14} className="style-check" /> : null}
+            </button>
+          ))}
+        </div>
+        <div className="settings-mode-row">
+          <div className="settings-mode-copy">
+            <strong>明暗模式</strong>
+            <small>自动模式按北京时间 06:00–18:00 切换；现场建议暖纸或工位线框浅色，夜班使用夜间。</small>
+          </div>
+          <div className="appearance-modes settings-modes">
+            {MODE_OPTIONS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={mode === item.id ? 'is-active' : ''}
+                  onClick={() => setMode(item.id)}
+                >
+                  <Icon size={14} />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
 
       <Card>
         <SectionTitle title="数据位置" hint="由启动配置与项目根目录决定；生产环境建议指向仓库外的持久化磁盘。" />

@@ -8,7 +8,6 @@ import {
   ClipboardList,
   Factory,
   LayoutDashboard,
-  LogOut,
   Menu,
   CircleDollarSign,
   MessageSquare,
@@ -23,9 +22,8 @@ import {
 import { useAuth } from './AuthContext';
 import { GlobalSearch } from './GlobalSearch';
 import { ProcessRail } from '../components/ProcessRail';
-import { AppearanceMenu } from '../components/AppearanceMenu';
 import { AccountMenu } from '../components/AccountMenu';
-import { Button, Modal, RoleBadge } from '../components/ui';
+import { RoleBadge } from '../components/ui';
 import { api } from '../lib/api';
 import { initials } from '../lib/format';
 
@@ -93,14 +91,12 @@ const TITLES: Array<[RegExp, string]> = [
 ];
 
 export function AppShell() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [messageUnread, setMessageUnread] = useState(0);
-  const [logoutOpen, setLogoutOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
 
   const nav = useMemo(() => {
     if (!user) return [];
@@ -160,16 +156,13 @@ export function AppShell() {
 
   if (!user) return null;
 
-  const onLogout = async () => {
-    setLoggingOut(true);
-    try {
-      await logout();
-      setLogoutOpen(false);
-      navigate('/login', { replace: true });
-    } finally {
-      setLoggingOut(false);
-    }
-  };
+  const isOrderDetail = /^\/admin\/orders\/(?!new$)[^/]+$/.test(location.pathname);
+  const showProcessRail =
+    !isOrderDetail &&
+    (location.pathname === '/admin' ||
+      location.pathname.startsWith('/admin/orders') ||
+      location.pathname.startsWith('/admin/finance') ||
+      location.pathname.startsWith('/tablet/'));
 
   return (
     <div className="app-shell">
@@ -229,9 +222,6 @@ export function AppShell() {
               <RoleBadge role={user.role} />
             </span>
           </div>
-          <button type="button" className="icon-button icon-button-dark" onClick={() => setLogoutOpen(true)} aria-label="退出登录" title="退出登录">
-            <LogOut size={17} />
-          </button>
         </div>
       </aside>
       {open ? <button type="button" className="sidebar-scrim" aria-label="关闭导航" onClick={() => setOpen(false)} /> : null}
@@ -249,7 +239,6 @@ export function AppShell() {
           </div>
           <GlobalSearch />
           <div className="topbar-right">
-            <AppearanceMenu />
             <span className="topbar-date">
               {new Intl.DateTimeFormat('zh-CN', {
                 timeZone: 'Asia/Shanghai',
@@ -275,39 +264,14 @@ export function AppShell() {
           </div>
         </header>
         <main className="page-content">
-          {/^\/admin\/orders\/(?!new$)[^/]+$/.test(location.pathname) || location.pathname === '/messages' ? null : <ProcessRail />}
+          {showProcessRail ? <ProcessRail /> : null}
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>厂序 FactoryFlow · v1.13.1</span>
+          <span>厂序 FactoryFlow · v1.14.0</span>
           <span>业务时区 Asia/Shanghai · 仅合成演示数据</span>
         </footer>
       </div>
-
-      <Modal
-        open={logoutOpen}
-        onClose={() => {
-          if (!loggingOut) setLogoutOpen(false);
-        }}
-        title="确认退出登录"
-        subtitle="退出后需要重新输入账号和密码"
-        size="sm"
-        footer={
-          <>
-            <Button variant="ghost" disabled={loggingOut} onClick={() => setLogoutOpen(false)}>
-              取消
-            </Button>
-            <Button variant="primary" loading={loggingOut} onClick={() => void onLogout()}>
-              确认退出
-            </Button>
-          </>
-        }
-      >
-        <div className="confirm-body">
-          当前账号：<strong>{user.displayName}</strong>。退出登录不会删除任何业务数据或本机草稿。
-        </div>
-        <p className="muted-note">如果只是切换页面，请点“取消”；需要切换身份时再确认退出。</p>
-      </Modal>
     </div>
   );
 }
