@@ -2,21 +2,40 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
-export type StyleId = 'warm' | 'neo' | 'glass' | 'vibrant';
+export type StyleId = 'warm' | 'line' | 'glass' | 'sky';
 
 export interface StylePreset {
   id: StyleId;
   label: string;
   note: string;
   swatches: [string, string, string, string];
-  darkCapable: boolean;
 }
 
 export const STYLE_PRESETS: StylePreset[] = [
-  { id: 'warm', label: '暖棉纸', note: '米白 / 深棕 / 金色，默认', swatches: ['#f6efe5', '#8a6548', '#d2ae82', '#3d3026'], darkCapable: true },
-  { id: 'neo', label: '新粗野主义', note: '粗黑边框 / 点阵 / 硬阴影', swatches: ['#f3f0e8', '#111111', '#ffffff', '#8a8578'], darkCapable: false },
-  { id: 'glass', label: '玻璃拟态', note: '深色渐变 / 毛玻璃 / 荧光绿', swatches: ['#0d1220', '#c6f432', '#5b8cff', '#e6ecff'], darkCapable: false },
-  { id: 'vibrant', label: '鲜艳块状', note: '红黄撞色 / 粗黑框 / 零圆角', swatches: ['#fff6ef', '#ff5a4f', '#ffd21f', '#1c1a17'], darkCapable: false }
+  {
+    id: 'warm',
+    label: '暖纸',
+    note: '默认 / 米白纸张 / 暖棕主色',
+    swatches: ['#f6efe5', '#8a6548', '#d2ae82', '#3d3026']
+  },
+  {
+    id: 'line',
+    label: '工位线框',
+    note: '旧版线框 / 硬边 / 琥珀信号色',
+    swatches: ['#ece7da', '#dd9f22', '#fffdf6', '#111614']
+  },
+  {
+    id: 'glass',
+    label: '玻璃拟态',
+    note: '旧版奶油玻璃 / 半透明 / 柔和光',
+    swatches: ['#eef4ff', '#3b6fe0', '#ffffff', '#101527']
+  },
+  {
+    id: 'sky',
+    label: '蓝天白墙',
+    note: '旧版天空蓝 / 白墙 / 珊瑚点缀',
+    swatches: ['#e9f4fb', '#ff8a5b', '#ffffff', '#102a3c']
+  }
 ];
 
 const MODE_KEY = 'factoryflow-theme-mode';
@@ -78,10 +97,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolved: ResolvedTheme = mode === 'auto' ? autoResolved : mode;
 
   useEffect(() => {
-    document.documentElement.dataset.theme = preset.darkCapable ? resolved : 'light';
+    document.documentElement.dataset.theme = resolved;
     document.documentElement.dataset.style = style;
-    document.documentElement.style.colorScheme = preset.darkCapable ? resolved : 'light';
-  }, [preset.darkCapable, resolved, style]);
+    document.documentElement.style.colorScheme = resolved;
+  }, [resolved, style]);
 
   useEffect(() => {
     if (mode !== 'auto') return;

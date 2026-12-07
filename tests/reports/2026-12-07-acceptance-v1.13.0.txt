@@ -1,0 +1,21 @@
+﻿PASS  健康检查
+PASS  未认证库存写入返回 401
+PASS  建单 201  (SO-20261207-0001)
+PASS  建单同键重放同一订单
+PASS  采购单建立
+PASS  物流到货 12
+PASS  到货同键重放同一记录
+PASS  下发生产
+PASS  跨部门反馈 404
+PASS  生产反馈 10
+PASS  品控全检录入
+PASS  管理员 PASS 放行
+PASS  包装 10
+PASS  发货 10 完成
+PASS  订单 COMPLETED
+PASS  利润 87.80 / 70.24%
+PASS  时间线 13 事件  (actual=13)
+PASS  订单 xlsx 导出  (7556 bytes)
+PASS  库存 +10 与负库存拒绝
+
+ACCEPTANCE PASS  order=SO-20261207-0001 id=49cb528c-c020-4cfd-8e25-f3a20586e630

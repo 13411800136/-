@@ -1,0 +1,718 @@
+/* ============================================================
+   主题系统 v2（v1.13）：暖纸 / 工位线框 / 玻璃拟态 / 蓝天白墙
+   四套风格全部支持明暗模式；本文件最后加载，覆盖预设层样式。
+   ============================================================ */
+
+/* ---------- 01 工位线框：旧版 line-theme 的轻量回归 ---------- */
+
+html[data-style='line'] {
+  --paper: #ece7da;
+  --paper-2: #e1dbc9;
+  --card: #fffdf6;
+  --card-2: #f6f2e5;
+  --ink: #111614;
+  --ink-2: #18211d;
+  --ink-3: #24302b;
+  --text: #151c19;
+  --muted: #62675e;
+  --faint: #8e9287;
+  --primary: #8f6510;
+  --primary-hover: #a87a1d;
+  --primary-active: #6d4c0b;
+  --primary-bg: #f5e8cc;
+  --primary-border: #c9a96e;
+  --line: #d3ccba;
+  --line-strong: #b3a992;
+  --success: #276141;
+  --success-bg: #dcebe1;
+  --success-border: #9fbfa9;
+  --warning: #8a5a00;
+  --warning-bg: #f7e9c8;
+  --warning-border: #d2b16a;
+  --error: #9d3227;
+  --error-bg: #f7e2dd;
+  --error-border: #d9a79f;
+  --radius: 2px;
+  --radius-sm: 1px;
+  --radius-lg: 3px;
+  --shadow-card: none;
+  --shadow-float: 0 22px 48px rgba(17, 22, 20, 0.28);
+  --btn-shadow: none;
+  --teal: #1b5a45;
+  --teal-soft: #dae8e0;
+  --cyan: #21696d;
+  --cyan-soft: #dceceb;
+  --erp-blue: #8f6510;
+  --erp-blue-deep: #6d4c0b;
+  --erp-ink: #111614;
+  --erp-muted: #62675e;
+  --erp-line: #d3ccba;
+  --erp-bg: #ece7da;
+  --erp-shadow: none;
+}
+
+html[data-theme='dark'][data-style='line'] {
+  --paper: #14181a;
+  --paper-2: #1b2225;
+  --card: #1e2628;
+  --card-2: #252f32;
+  --ink: #eef2ef;
+  --ink-2: #e0e8e3;
+  --ink-3: #c5d1cb;
+  --text: #e8efeb;
+  --muted: #a8b5ae;
+  --faint: #7f8d86;
+  --primary: #e0a52f;
+  --primary-hover: #f0b84a;
+  --primary-active: #c08a1c;
+  --primary-bg: #302a1c;
+  --primary-border: #6a5730;
+  --line: #35403c;
+  --line-strong: #4d5b54;
+  --success: #8fc9a4;
+  --success-bg: #20352a;
+  --success-border: #3f6a52;
+  --warning: #e2b25a;
+  --warning-bg: #352c1d;
+  --warning-border: #6b5633;
+  --error: #e29a8c;
+  --error-bg: #382522;
+  --error-border: #6b4741;
+  --shadow-card: none;
+  --shadow-float: 0 22px 48px rgba(0, 0, 0, 0.42);
+  --teal: #9fc9b7;
+  --teal-soft: #24322c;
+  --cyan: #9fc5bf;
+  --cyan-soft: #23312e;
+  --erp-blue: #e0a52f;
+  --erp-blue-deep: #f0b84a;
+  --erp-ink: #eef2ef;
+  --erp-muted: #a8b5ae;
+  --erp-line: #35403c;
+  --erp-bg: #14181a;
+  --erp-shadow: none;
+}
+
+html[data-style='line'] body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(rgba(17, 22, 20, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 22, 20, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+html[data-style='line'] .app-shell {
+  background-image:
+    linear-gradient(rgba(17, 22, 20, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 22, 20, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+html[data-theme='dark'][data-style='line'] body {
+  background-image:
+    linear-gradient(rgba(238, 242, 239, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(238, 242, 239, 0.035) 1px, transparent 1px);
+}
+
+html[data-theme='dark'][data-style='line'] .app-shell {
+  background-image:
+    linear-gradient(rgba(238, 242, 239, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(238, 242, 239, 0.03) 1px, transparent 1px);
+}
+
+html[data-style='line'] .sidebar,
+html[data-style='line'] .topbar,
+html[data-style='line'] .card,
+html[data-style='line'] .kpi-card,
+html[data-style='line'] .stat-card,
+html[data-style='line'] .metric-card,
+html[data-style='line'] .table-wrap,
+html[data-style='line'] .filter-bar,
+html[data-style='line'] .erp-panel,
+html[data-style='line'] .erp-kpi,
+html[data-style='line'] .erp-hero,
+html[data-style='line'] .global-search-panel,
+html[data-style='line'] .modal-card,
+html[data-style='line'] .modal-panel,
+html[data-style='line'] .appearance-panel,
+html[data-style='line'] .toast,
+html[data-style='line'] .notification-item,
+html[data-style='line'] .task-card,
+html[data-style='line'] .stage-card,
+html[data-style='line'] .order-head {
+  border-radius: 2px;
+  border-color: var(--line-strong);
+  background: var(--card);
+  box-shadow: none;
+}
+
+html[data-style='line'] .btn,
+html[data-style='line'] .input,
+html[data-style='line'] .select,
+html[data-style='line'] .status-pill,
+html[data-style='line'] .badge,
+html[data-style='line'] .role-badge,
+html[data-style='line'] .nav-item,
+html[data-style='line'] .icon-button,
+html[data-style='line'] .appearance-trigger,
+html[data-style='line'] .topbar-bell,
+html[data-style='line'] .filter-chip {
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+html[data-style='line'] .btn {
+  border: 1px solid var(--line-strong);
+}
+
+html[data-style='line'] .btn-primary {
+  border-color: var(--primary-active);
+  background: var(--primary);
+  color: #fffdf6;
+}
+
+html[data-style='line'] .data-table th {
+  background: var(--card-2);
+  color: var(--muted);
+}
+
+html[data-style='line'] .data-table tbody tr:hover {
+  background: var(--card-2);
+}
+
+html[data-style='line'] .process-rail,
+html[data-style='line'] .process-step {
+  border-radius: 2px;
+}
+
+/* ---------- 02 蓝天白墙：旧版 sky-theme 的轻量回归 ---------- */
+
+html[data-style='sky'] {
+  --paper: #e9f4fb;
+  --paper-2: #dcecf7;
+  --card: rgba(255, 255, 255, 0.9);
+  --card-2: rgba(255, 255, 255, 0.68);
+  --ink: #102a3c;
+  --ink-2: #17384f;
+  --ink-3: #214862;
+  --text: #102a3c;
+  --muted: #4a6577;
+  --faint: #7893a6;
+  --primary: #e8734a;
+  --primary-hover: #ff8a5b;
+  --primary-active: #c65f3a;
+  --primary-bg: #fff0e8;
+  --primary-border: #f4b79c;
+  --line: rgba(16, 58, 84, 0.13);
+  --line-strong: rgba(16, 58, 84, 0.24);
+  --success: #2f7f6f;
+  --success-bg: #e3f4ef;
+  --success-border: #a9d5c9;
+  --warning: #a26b1d;
+  --warning-bg: #fff2d9;
+  --warning-border: #e8c88e;
+  --error: #c94f43;
+  --error-bg: #fde8e4;
+  --error-border: #efb4aa;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-lg: 24px;
+  --shadow-card: 0 20px 46px -32px rgba(16, 62, 94, 0.45), 0 3px 10px rgba(16, 62, 94, 0.06);
+  --shadow-float: 0 34px 72px -38px rgba(16, 62, 94, 0.5);
+  --btn-shadow: 0 2px 0 rgba(16, 62, 94, 0.08);
+  --teal: #2f7f8f;
+  --teal-soft: #dceef2;
+  --cyan: #21696d;
+  --cyan-soft: #dceceb;
+  --erp-blue: #e8734a;
+  --erp-blue-deep: #c65f3a;
+  --erp-ink: #102a3c;
+  --erp-muted: #4a6577;
+  --erp-line: rgba(16, 58, 84, 0.13);
+  --erp-bg: #e9f4fb;
+  --erp-shadow: 0 20px 46px -32px rgba(16, 62, 94, 0.4);
+}
+
+html[data-theme='dark'][data-style='sky'] {
+  --paper: #0b1724;
+  --paper-2: #102132;
+  --card: rgba(21, 38, 57, 0.92);
+  --card-2: rgba(29, 50, 73, 0.82);
+  --ink: #eaf4ff;
+  --ink-2: #d8e9f8;
+  --ink-3: #bdd4e7;
+  --text: #e6f2fc;
+  --muted: #a9c0d4;
+  --faint: #7f9ab0;
+  --primary: #ff9a6e;
+  --primary-hover: #ffad85;
+  --primary-active: #e88055;
+  --primary-bg: #3a2a24;
+  --primary-border: #7a5242;
+  --line: #263b53;
+  --line-strong: #3a5571;
+  --success: #8fd4c3;
+  --success-bg: #1e3733;
+  --success-border: #3f6a62;
+  --warning: #e6bd75;
+  --warning-bg: #35291b;
+  --warning-border: #6b5633;
+  --error: #e89c92;
+  --error-bg: #382523;
+  --error-border: #6b4741;
+  --shadow-card: 0 20px 46px -32px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 34px 72px -38px rgba(0, 0, 0, 0.6);
+  --teal: #9fc9d4;
+  --teal-soft: #22343a;
+  --cyan: #9fc5c9;
+  --cyan-soft: #223236;
+  --erp-blue: #ff9a6e;
+  --erp-blue-deep: #ffad85;
+  --erp-ink: #eaf4ff;
+  --erp-muted: #a9c0d4;
+  --erp-line: #263b53;
+  --erp-bg: #0b1724;
+  --erp-shadow: 0 20px 46px -32px rgba(0, 0, 0, 0.5);
+}
+
+html[data-style='sky'] body {
+  background:
+    radial-gradient(1000px 620px at 82% -8%, rgba(255, 255, 255, 0.92), transparent 62%),
+    linear-gradient(180deg, #eef8ff 0%, #e4f1fa 55%, #dcebf6 100%);
+}
+
+html[data-style='sky'] .app-shell {
+  background:
+    radial-gradient(900px 540px at 88% -10%, rgba(255, 255, 255, 0.9), transparent 64%),
+    linear-gradient(180deg, #eef8ff 0%, #e5f1fa 100%);
+}
+
+html[data-theme='dark'][data-style='sky'] body {
+  background:
+    radial-gradient(1000px 620px at 82% -8%, rgba(46, 96, 140, 0.28), transparent 62%),
+    linear-gradient(180deg, #0d1b2a 0%, #0a1521 100%);
+}
+
+html[data-theme='dark'][data-style='sky'] .app-shell {
+  background:
+    radial-gradient(900px 540px at 88% -10%, rgba(52, 106, 152, 0.22), transparent 64%),
+    linear-gradient(180deg, #0d1b2a 0%, #0a1521 100%);
+}
+
+html[data-style='sky'] .sidebar,
+html[data-style='sky'] .topbar,
+html[data-style='sky'] .card,
+html[data-style='sky'] .kpi-card,
+html[data-style='sky'] .stat-card,
+html[data-style='sky'] .metric-card,
+html[data-style='sky'] .table-wrap,
+html[data-style='sky'] .filter-bar,
+html[data-style='sky'] .erp-panel,
+html[data-style='sky'] .erp-kpi,
+html[data-style='sky'] .erp-hero,
+html[data-style='sky'] .global-search-panel,
+html[data-style='sky'] .modal-card,
+html[data-style='sky'] .modal-panel,
+html[data-style='sky'] .appearance-panel,
+html[data-style='sky'] .toast,
+html[data-style='sky'] .notification-item,
+html[data-style='sky'] .task-card,
+html[data-style='sky'] .stage-card,
+html[data-style='sky'] .order-head {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(18px) saturate(1.08);
+}
+
+html[data-style='sky'] .btn,
+html[data-style='sky'] .input,
+html[data-style='sky'] .select,
+html[data-style='sky'] .status-pill,
+html[data-style='sky'] .badge,
+html[data-style='sky'] .role-badge,
+html[data-style='sky'] .nav-item,
+html[data-style='sky'] .icon-button,
+html[data-style='sky'] .appearance-trigger,
+html[data-style='sky'] .topbar-bell,
+html[data-style='sky'] .filter-chip {
+  border-radius: 12px;
+}
+
+html[data-style='sky'] .btn-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fffaf7;
+}
+
+html[data-theme='light'][data-style='sky'] .data-table th {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+html[data-style='sky'] .process-rail,
+html[data-style='sky'] .process-step {
+  border-radius: 16px;
+}
+
+/* ---------- 03 玻璃拟态：当前深空玻璃 + 新增明亮玻璃模式 ---------- */
+
+html[data-theme='light'][data-style='glass'] {
+  --paper: #eef4ff;
+  --paper-2: #e3ecfb;
+  --card: rgba(255, 255, 255, 0.74);
+  --card-2: rgba(255, 255, 255, 0.52);
+  --ink: #16233b;
+  --ink-2: #1d2d49;
+  --ink-3: #2b3d5c;
+  --text: #1a2a45;
+  --muted: #5a6b85;
+  --faint: #8a99b3;
+  --primary: #3b6fe0;
+  --primary-hover: #5a88f0;
+  --primary-active: #2b58bd;
+  --primary-bg: rgba(59, 111, 224, 0.12);
+  --primary-border: rgba(59, 111, 224, 0.32);
+  --line: rgba(30, 55, 90, 0.14);
+  --line-strong: rgba(30, 55, 90, 0.26);
+  --success: #2f7f6f;
+  --success-bg: #e3f4ef;
+  --success-border: #a9d5c9;
+  --warning: #a26b1d;
+  --warning-bg: #fff2d9;
+  --warning-border: #e8c88e;
+  --error: #c94f43;
+  --error-bg: #fde8e4;
+  --error-border: #efb4aa;
+  --radius: 16px;
+  --radius-sm: 11px;
+  --radius-lg: 22px;
+  --shadow-card: 0 16px 40px rgba(30, 55, 90, 0.1);
+  --shadow-float: 0 26px 60px rgba(30, 55, 90, 0.18);
+  --btn-shadow: 0 2px 0 rgba(30, 55, 90, 0.08);
+  --teal: #2f7f8f;
+  --teal-soft: #dceef2;
+  --cyan: #21696d;
+  --cyan-soft: #dceceb;
+  --erp-blue: #3b6fe0;
+  --erp-blue-deep: #2b58bd;
+  --erp-ink: #16233b;
+  --erp-muted: #5a6b85;
+  --erp-line: rgba(30, 55, 90, 0.14);
+  --erp-bg: #eef4ff;
+  --erp-shadow: 0 16px 40px rgba(30, 55, 90, 0.1);
+}
+
+html[data-theme='light'][data-style='glass'] body {
+  background: #eef4ff;
+}
+
+html[data-theme='light'][data-style='glass'] .app-shell {
+  background:
+    radial-gradient(900px 520px at 12% -4%, rgba(92, 142, 255, 0.2), transparent 62%),
+    radial-gradient(820px 480px at 92% 6%, rgba(160, 120, 255, 0.14), transparent 60%),
+    linear-gradient(160deg, #f2f7ff 0%, #eaf1fd 55%, #e3edfb 100%);
+}
+
+html[data-theme='light'][data-style='glass'] body::after {
+  display: none;
+}
+
+html[data-theme='light'][data-style='glass'] .sidebar,
+html[data-theme='light'][data-style='glass'] .topbar {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(20px) saturate(1.1);
+}
+
+html[data-theme='light'][data-style='glass'] .card,
+html[data-theme='light'][data-style='glass'] .kpi-card,
+html[data-theme='light'][data-style='glass'] .stat-card,
+html[data-theme='light'][data-style='glass'] .metric-card,
+html[data-theme='light'][data-style='glass'] .table-wrap,
+html[data-theme='light'][data-style='glass'] .filter-bar,
+html[data-theme='light'][data-style='glass'] .erp-panel,
+html[data-theme='light'][data-style='glass'] .erp-kpi,
+html[data-theme='light'][data-style='glass'] .erp-hero,
+html[data-theme='light'][data-style='glass'] .global-search-panel,
+html[data-theme='light'][data-style='glass'] .modal-card,
+html[data-theme='light'][data-style='glass'] .modal-panel,
+html[data-theme='light'][data-style='glass'] .appearance-panel,
+html[data-theme='light'][data-style='glass'] .toast,
+html[data-theme='light'][data-style='glass'] .notification-item,
+html[data-theme='light'][data-style='glass'] .task-card,
+html[data-theme='light'][data-style='glass'] .stage-card,
+html[data-theme='light'][data-style='glass'] .order-head {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(20px) saturate(1.08);
+}
+
+html[data-theme='light'][data-style='glass'] .btn,
+html[data-theme='light'][data-style='glass'] .input,
+html[data-theme='light'][data-style='glass'] .select,
+html[data-theme='light'][data-style='glass'] .status-pill,
+html[data-theme='light'][data-style='glass'] .badge,
+html[data-theme='light'][data-style='glass'] .role-badge,
+html[data-theme='light'][data-style='glass'] .nav-item,
+html[data-theme='light'][data-style='glass'] .icon-button,
+html[data-theme='light'][data-style='glass'] .appearance-trigger,
+html[data-theme='light'][data-style='glass'] .topbar-bell,
+html[data-theme='light'][data-style='glass'] .filter-chip {
+  border-radius: 11px;
+}
+
+html[data-theme='light'][data-style='glass'] input,
+html[data-theme='light'][data-style='glass'] select,
+html[data-theme='light'][data-style='glass'] textarea,
+html[data-theme='light'][data-style='glass'] .input,
+html[data-theme='light'][data-style='glass'] .select {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .data-table th {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+html[data-theme='light'][data-style='glass'] .btn-primary {
+  border-color: var(--primary-active);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html[data-theme='light'][data-style='glass'] {
+  --paper-text: #16233b;
+}
+
+html[data-theme='light'][data-style='glass'] h1,
+html[data-theme='light'][data-style='glass'] h2,
+html[data-theme='light'][data-style='glass'] h3,
+html[data-theme='light'][data-style='glass'] .page-title,
+html[data-theme='light'][data-style='glass'] .topbar-title strong,
+html[data-theme='light'][data-style='glass'] .card h2,
+html[data-theme='light'][data-style='glass'] .erp-hero h1,
+html[data-theme='light'][data-style='glass'] .erp-panel-head h2,
+html[data-theme='light'][data-style='glass'] .erp-kpi-value {
+  color: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .muted-note,
+html[data-theme='light'][data-style='glass'] .page-header p,
+html[data-theme='light'][data-style='glass'] .erp-hero p,
+html[data-theme='light'][data-style='glass'] .erp-hero-meta,
+html[data-theme='light'][data-style='glass'] .erp-kpi-top,
+html[data-theme='light'][data-style='glass'] .erp-kpi-foot,
+html[data-theme='light'][data-style='glass'] .erp-panel-head p {
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .global-search-input,
+html[data-theme='light'][data-style='glass'] .appearance-trigger,
+html[data-theme='light'][data-style='glass'] .icon-button {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--muted);
+}
+
+html[data-theme='light'][data-style='glass'] .nav-item-active,
+html[data-theme='light'][data-style='glass'] .nav-item-active:hover {
+  background: var(--primary-bg);
+  color: var(--primary-active);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+html[data-theme='light'][data-style='glass'] .nav-item-active svg {
+  color: var(--primary);
+}
+
+html[data-theme='light'][data-style='glass'] .process-rail {
+  border-color: var(--line);
+  background:
+    radial-gradient(420px 100px at 85% 0%, rgba(59, 111, 224, 0.1), transparent 70%),
+    rgba(255, 255, 255, 0.78);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .process-step,
+html[data-theme='light'][data-style='glass'] .process-step:hover,
+html[data-theme='light'][data-style='glass'] .process-rail-title,
+html[data-theme='light'][data-style='glass'] .process-rail-identity,
+html[data-theme='light'][data-style='glass'] .process-rail-identity strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'][data-style='glass'] .process-link {
+  background: var(--line-strong);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-hero {
+  background:
+    radial-gradient(420px 220px at 88% 10%, rgba(59, 111, 224, 0.14), transparent 65%),
+    rgba(255, 255, 255, 0.76);
+}
+
+html[data-theme='light'][data-style='glass'] .erp-kpi-icon,
+html[data-theme='light'][data-style='glass'] .erp-quick-icon,
+html[data-theme='light'][data-style='glass'] .erp-report-icon {
+  border-color: var(--line);
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+html[data-theme='light'][data-style='glass'] .status-pill,
+html[data-theme='light'][data-style='glass'] .badge {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* 深色玻璃：把旧版荧光绿收敛为冷蓝，降低夜间刺激 */
+html[data-theme='dark'][data-style='glass'] {
+  --primary: #8ab4ff;
+  --primary-hover: #a9c9ff;
+  --primary-active: #6b9af0;
+  --primary-bg: rgba(138, 180, 255, 0.14);
+  --primary-border: rgba(138, 180, 255, 0.34);
+  --teal: #9fc9d4;
+  --teal-soft: #22343a;
+  --cyan: #9fc5c9;
+  --cyan-soft: #223236;
+}
+
+html[data-theme='dark'][data-style='glass'] .btn-primary {
+  background: var(--primary);
+  color: #0b1220;
+  box-shadow: 0 0 24px rgba(138, 180, 255, 0.2);
+}
+
+html[data-theme='dark'][data-style='glass'] .nav-item-active,
+html[data-theme='dark'][data-style='glass'] .nav-item-active:hover {
+  background: var(--primary-bg);
+  color: #dbe9ff;
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+html[data-theme='dark'][data-style='glass'] .nav-item-active svg {
+  color: var(--primary);
+}
+
+html[data-theme='dark'][data-style='glass'] .process-rail {
+  border-color: var(--primary-border);
+  background:
+    radial-gradient(420px 100px at 85% 0%, rgba(138, 180, 255, 0.13), transparent 70%),
+    rgba(13, 19, 33, 0.82);
+  box-shadow: 0 0 40px rgba(138, 180, 255, 0.07);
+}
+
+html[data-theme='dark'][data-style='glass'] .erp-kpi-icon,
+html[data-theme='dark'][data-style='glass'] .erp-quick-icon,
+html[data-theme='dark'][data-style='glass'] .erp-report-icon {
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+html[data-theme='dark'][data-style='glass'] .erp-hero {
+  background:
+    radial-gradient(420px 220px at 88% 10%, rgba(138, 180, 255, 0.14), transparent 65%),
+    rgba(20, 28, 48, 0.6);
+}
+
+/* 夜间交期徽标：避免浅底亮块 */
+[data-theme='dark'] .due-warn,
+[data-theme='dark'] .due-chip.due-warn {
+  background: #3a2f1e;
+  color: #e2b25a;
+}
+
+[data-theme='dark'] .due-danger,
+[data-theme='dark'] .due-chip.due-danger {
+  background: #3d2924;
+  color: #e29a8c;
+}
+
+[data-theme='dark'] .due-text.due-warn {
+  color: #e2b25a;
+}
+
+[data-theme='dark'] .due-text.due-danger {
+  color: #e29a8c;
+}
+
+/* ---------- 04 右上角通知按钮：长方形、带文字与未读徽标 ---------- */
+
+.topbar-bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-width: 78px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.topbar-bell:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+  color: #ffffff;
+}
+
+.topbar-bell.has-unread {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.topbar-bell-label {
+  white-space: nowrap;
+}
+
+.topbar-bell .bell-dot {
+  position: static;
+  top: auto;
+  right: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 1px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--error);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+[data-theme='dark'] .topbar-bell {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--paper);
+}
+
+[data-theme='dark'] .topbar-bell:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+  color: var(--paper);
+}
+
+@media (max-width: 640px) {
+  .topbar-bell {
+    min-width: 64px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 11.5px;
+  }
+}

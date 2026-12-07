@@ -258,8 +258,15 @@ export function AppShell() {
               }).format(new Date())}
             </span>
             {user.role === 'ADMIN' ? (
-              <button type="button" className="topbar-bell" onClick={() => navigate('/admin/notifications')} aria-label={`通知，未读 ${unread}`}>
-                <Bell size={18} />
+              <button
+                type="button"
+                className={`topbar-bell${unread > 0 ? ' has-unread' : ''}`}
+                onClick={() => navigate('/admin/notifications')}
+                aria-label={`通知，未读 ${unread}`}
+                title={unread > 0 ? `${unread} 条未读通知` : '通知中心'}
+              >
+                <Bell size={16} />
+                <span className="topbar-bell-label">通知</span>
                 {unread > 0 ? <span className="bell-dot">{unread > 9 ? '9+' : unread}</span> : null}
               </button>
             ) : null}
@@ -271,7 +278,7 @@ export function AppShell() {
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>厂序 FactoryFlow · v1.12.1</span>
+          <span>厂序 FactoryFlow · v1.13.0</span>
           <span>业务时区 Asia/Shanghai · 仅合成演示数据</span>
         </footer>
       </div>

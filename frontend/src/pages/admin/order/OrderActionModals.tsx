@@ -584,7 +584,7 @@ export function QcDecisionModal({
       open
       onClose={onClose}
       title="处置质检结果"
-      subtitle="品控只录入结果；不合格品必须由管理员决定返工或报废，不能直接放行。"
+      subtitle="品控录入并判定返工/报废；PASS 放行必须由管理员确认。"
       size="md"
       footer={
         <>

@@ -1,6 +1,6 @@
 # 厂序 FactoryFlow · 工厂业务协同管理系统
 
-第三轮考核项目 · v1.12.1 · 2026-12-03
+第三轮考核项目 · v1.13.0 · 2026-12-03
 
 仓库：<https://github.com/13411800136/->
 [![CI](https://github.com/13411800136/-/actions/workflows/ci.yml/badge.svg)](https://github.com/13411800136/-/actions/workflows/ci.yml)
@@ -12,12 +12,13 @@
 ## 1. 用途、版本与功能状态
 
 - 产品版本：`1.12.1`
-- 交付基线：2026-12-03 工作区版本（`v1.12.1`；Git 提交号由交付时仓库记录）
+- 交付基线：2026-12-03 工作区版本（`v1.13.0`；Git 提交号由交付时仓库记录）
 - 运行形态：单进程 Node.js 服务，生产模式同时提供 `/api/v1` 与构建后的前端静态文件
 - 核心闭环：管理员建单 → 采购 → 物流到货 → 管理员下发生产 → 生产反馈 → 管理员下发质检 → 品控录入（可含不合格）→ 管理员 PASS/返工/报废 → 必要时补产复检 → 下发包装 → 包装 → 管理员确认发货 → 物流发货 → 完成
 - v1.1.0 增强：退出登录二次确认；物流/品控/包装历史记录；现场与管理员之间的内部消息；基础数据字段名按客户/供应商/配件区分；已完整到货的任务自动离开待办队列
 - v1.2.0 增强：订单附件上限 20MB；生产按部门拆多个任务并行；生产反馈完成即离开待办并进入历史；客户税号/地址选填；管理员 12 小时内撤销待采购订单并留痕；订单列表批量确认发货
 - v1.3.0 F 切片：7 天内/逾期交期提醒（每日去重）；附件支持 PDF/PNG/JPG；库存台账 xlsx 导出
+- v1.13.0 主题：删除鲜艳/粗野风格，保留并重做 4 套工业主题——暖纸（默认）、工位线框、玻璃拟态、蓝天白墙；四套全部支持自动/白天/夜间明暗模式，状态色与可读性保持稳定；右上角通知改为长方形文字按钮。
 - v1.9.0 视觉：按 Ant Design / SAP / Linear / Carbon 重做企业后台界面（`styles/design.css`），并按用户提供的 ERP 资源计划参考图重做管理员看板（浅蓝白画布、5 KPI、快捷入口、趋势/环形图、库存预警、公告、报表）；第二轮改为暖棉纸主题，支持昼夜自动/手动切换、7 阶段可点击流程线、订单多选批量操作与按钮触感反馈；第三轮把全局搜索扩展到现场角色并补齐黑夜模式深色表面；规范见 [设计系统](DESIGN.md)
 - v1.4.0 业务：建单/采购可直接输入新客户、供应商、配件并自动建档；品控可上报不合格并由管理员返工或报废；新增订单流水页（实时成本与利润）
 - v1.5.0 动效：按钮加入挤压、交错、形变、故障、视差、粒子、遮罩揭示七种效果；纯视觉，遵循 `prefers-reduced-motion`，可单独关闭
@@ -83,7 +84,7 @@ factory-system/
 
 - [PRD](PRD-factory.md) · [架构](docs/architecture.md) · [接口合同](docs/api-contract.md)
 - [数据字典](docs/data-dictionary.md) · [状态与数量](docs/state-and-quantity.md) · [权限](docs/permissions.md)
-- [功能状态](docs/feature-status.md) · [运维手册](docs/operations.md) · [测试记录](tests/reports/2026-12-01-v1.9.0.md)（历史版本：[v1.3.0](tests/reports/2026-11-03-acceptance.md)）
+- [功能状态](docs/feature-status.md) · [运维手册](docs/operations.md) · [测试记录](tests/reports/2026-12-07-v1.13.0.md)（历史版本：[v1.3.0](tests/reports/2026-11-03-acceptance.md)）
 - [设计系统](DESIGN.md) · [设计方向](docs/design-direction.md)
 - [实施计划](tasks/plan.md) · [任务清单](tasks/todo.md) · [AI 协作说明](docs/ai-collaboration.md)
 
@@ -195,7 +196,7 @@ npm run dev
 | 备份 | 根目录 | `node scripts/backup.mjs` | 只读源库 + 写 `backups/` | 通过（含数据库 + 附件） |
 | 恢复 | 根目录 | `node scripts/restore.mjs --backup <目录> --to <新目录>` | 写入新隔离目录，不覆盖源库 | 通过（integrity ok、数量/附件校验） |
 
-单测与集成测试覆盖：认证/会话失效、角色与部门隔离、价格裁剪、建单/采购/到货/多部门生产/质检/包装/发货、幂等同键同体与异体、库存并发与首次创建、利润 Decimal 口径、xlsx 导出鉴权、PDF/PNG 附件伪装/越权、通知未读一致与交期提醒、审计脱敏、异常上报边界。实际记录见 [v1.9.0 测试记录](tests/reports/2026-12-01-v1.9.0.md)；旧版记录见 [v1.3.0 历史记录](tests/reports/2026-11-03-acceptance.md)。
+单测与集成测试覆盖：认证/会话失效、角色与部门隔离、价格裁剪、建单/采购/到货/多部门生产/质检/包装/发货、幂等同键同体与异体、库存并发与首次创建、利润 Decimal 口径、xlsx 导出鉴权、PDF/PNG 附件伪装/越权、通知未读一致与交期提醒、审计脱敏、异常上报边界。实际记录见 [v1.13.0 测试记录](tests/reports/2026-12-07-v1.13.0.md)；旧版记录见 [v1.3.0 历史记录](tests/reports/2026-11-03-acceptance.md)。
 
 ### 7.2 现场演示顺序（约 5 分钟）
 
@@ -250,7 +251,7 @@ node scripts/backup.mjs --out backups/答辩前
 node scripts/restore.mjs --backup backups/<备份目录> --to backups/restore-check
 ```
 
-脚本拒绝覆盖非空目录；校验 manifest、数据库 SHA-256、`PRAGMA integrity_check`、订单/明细/附件数量和每个附件哈希。实际恢复验证结果见 [v1.9.0 恢复记录](tests/reports/2026-12-01-restore-v1.9.0.txt)。
+脚本拒绝覆盖非空目录；校验 manifest、数据库 SHA-256、`PRAGMA integrity_check`、订单/明细/附件数量和每个附件哈希。实际恢复验证结果见 [v1.13.0 恢复记录](tests/reports/2026-12-07-restore-v1.13.0.txt) 与 [附件恢复记录](tests/reports/2026-12-07-restore-attachments-v1.13.0.txt)。
 
 恢复后可用独立端口和路径启动核对：
 

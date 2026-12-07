@@ -1,0 +1,64 @@
+﻿=== 备份 ===
+{
+  "ok": true,
+  "outDir": "C:\\Users\\33562\\Desktop\\personalproduct\\考核文件\\厂序-v1.9.0-修复版\\backups\\backup-2026-12-07-v1.13.0",
+  "manifest": {
+    "format": "factoryflow-backup-v1",
+    "createdAt": "2026-12-07T02:22:10.743Z",
+    "businessTimeZone": "Asia/Shanghai",
+    "source": {
+      "database": "data\\factory.db",
+      "uploads": "data\\uploads"
+    },
+    "database": {
+      "file": "factory.db",
+      "size": 671744,
+      "sha256": "6afbe61963db1ae9333dd5c25a1952d03e88fcd85967bd6d6b27ac4d1b8d6678"
+    },
+    "migrations": [
+      {
+        "version": "001_init.sql",
+        "checksum": "2694f115d46780e31b300d20c7e825d29d50890060a958f2ff7c203ef9a48603",
+        "applied_at": "2026-12-01T13:18:14.896Z"
+      },
+      {
+        "version": "002_internal_messages.sql",
+        "checksum": "7645048b92f414dad8a81c5db0296c24bd0013a614db7c16d3d6ee453f156cc0",
+        "applied_at": "2026-12-01T13:18:14.897Z"
+      },
+      {
+        "version": "003_orders_customers_batch.sql",
+        "checksum": "84458ea30bbdb7e67ed74cf411e313ccf1317f9f046b82c19cd63f99e5b026f7",
+        "applied_at": "2026-12-01T13:18:14.899Z"
+      },
+      {
+        "version": "004_orders_archive.sql",
+        "checksum": "7d80d1e0a1ffde4ac3b2562c1b08aceb87ed90076ed1d94af2fc88a3611f7c9b",
+        "applied_at": "2026-12-01T13:18:14.900Z"
+      },
+      {
+        "version": "005_orders_withdraw_exception_flow.sql",
+        "checksum": "5065c8ba7e896037cd135b663dcdf65d1e7fba24a586751ae72559a162f9db11",
+        "applied_at": "2026-12-01T13:18:14.902Z"
+      },
+      {
+        "version": "006_notifications_soft_delete.sql",
+        "checksum": "e9f02620320ff648f7797dc97fd1930eb42f065b70e74624c016f39a88c69109",
+        "applied_at": "2026-12-01T13:18:14.902Z"
+      },
+      {
+        "version": "007_app_settings.sql",
+        "checksum": "dfa3c2bb205e9f9b16a9b3441be324a249c819a2db740a5c6d57f233f9e01f16",
+        "applied_at": "2026-12-02T13:10:23.450Z"
+      }
+    ],
+    "counts": {
+      "users": 6,
+      "orders": 6,
+      "orderItems": 6,
+      "attachments": 0
+    },
+    "attachments": []
+  }
+}
+backup exit=0

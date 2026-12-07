@@ -1,0 +1,29 @@
+﻿{
+  "ok": true,
+  "targetDir": "C:\\Users\\33562\\Desktop\\personalproduct\\考核文件\\厂序-v1.9.0-修复版\\backups\\restore-check-2026-12-07-v1.13.0",
+  "database": "C:\\Users\\33562\\Desktop\\personalproduct\\考核文件\\厂序-v1.9.0-修复版\\backups\\restore-check-2026-12-07-v1.13.0\\factory.db",
+  "uploads": "C:\\Users\\33562\\Desktop\\personalproduct\\考核文件\\厂序-v1.9.0-修复版\\backups\\restore-check-2026-12-07-v1.13.0\\uploads",
+  "integrity": "ok",
+  "counts": {
+    "users": 6,
+    "orders": 6,
+    "orderItems": 6,
+    "attachments": 0
+  },
+  "migrations": [
+    "001_init.sql",
+    "002_internal_messages.sql",
+    "003_orders_customers_batch.sql",
+    "004_orders_archive.sql",
+    "005_orders_withdraw_exception_flow.sql",
+    "006_notifications_soft_delete.sql",
+    "007_app_settings.sql"
+  ],
+  "attachmentsVerified": 0
+}
+restore exit=0
+
+隔离环境启动复核：
+- 恢复目录：C:\Users\33562\Desktop\personalproduct\考核文件\厂序-v1.9.0-修复版\backups\restore-check-2026-12-07-v1.13.0
+- 后端启动后健康检查：200
+- 管理员登录：200

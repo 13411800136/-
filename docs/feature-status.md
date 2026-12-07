@@ -1,6 +1,6 @@
 # 功能状态表：R01-R27
 
-版本：v1.12.1 / 2026-12-03
+版本：v1.13.0 / 2026-12-07
 状态定义：**已验收**＝当前版本有真实执行证据；**已实现待验收**＝代码完成但未跑对应场景；**部分实现**＝只完成申报切片；**未实现**；**不适用**＝范围表明确允许或明确不启用。未执行不填“通过”。
 
 ## 1. M 必做逐项状态
@@ -15,7 +15,7 @@
 | R06 电镀 | M | **不适用** | `orders/service.ts` 阶段投影；无电镀接口 | `order-flow.test.ts` 断言 `PLATING:NOT_APPLICABLE`；页面显示不适用 | 范围表明确 M 不启用；不生成伪事件 |
 | R07 生产 | M + v1.2 | **已验收** | `modules/production/routes.ts` | `order-flow.test.ts`、`order-ops.test.ts`（多部门 60+40、反馈、超量、幂等） | 支持多任务/多部门；任务累计≤订单量 |
 | R08 单价开关 | M | **已验收** | `modules/production/routes.ts`、`serializeTask` | `order-flow.test.ts`（关闭无 unitPrice，开启后 1.20） | 仅该任务工艺价；其他成本不泄露 |
-| R09 质检 | M + v1.4 | **已验收** | `modules/qc/routes.ts` | `order-flow.test.ts`（录入/放行分离、返工复检、重复 PASS）、`inline-master-qc-finance.test.ts`（返工/报废） | 全检；不合格必须处置；返工/报废退回补产；不支持部分交付 |
+| R09 质检 | M + v1.4 | **已验收** | `modules/qc/routes.ts` | `order-flow.test.ts`（品控 PASS 403、管理员 PASS、返工复检）、`inline-master-qc-finance.test.ts`（返工/报废） | 全检；品控录入并判定返工/报废，PASS 仅管理员；不合格必须处置；不支持部分交付 |
 | R10 包装 | M | **已验收** | `modules/packing/routes.ts` | `order-flow.test.ts`（未放行拒绝、超量拒绝） | 单产品；数量≤放行/应交 |
 | R11 发货 | M | **已验收** | `modules/shipping/routes.ts` | `order-flow.test.ts`（超发拒绝、足量完成） | 支持多次累计；M 一次发足 |
 | R12 撤销/撤回/删除 | M + v1.2/v1.7 | **已验收（M 边界 + 用户追加）** | `modules/cancellations/routes.ts`、`orders/routes.ts` | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts`、`audit-fixes.test.ts` | 五类业务撤销仍 409；12h 待采购撤销；进行中撤回；已撤销/已完成软删除。撤回/删除为非原 M 扩展，不冒充 F |
@@ -31,9 +31,9 @@
 | R22 异常闭环 | M + F 切片 | **已验收** | `modules/exceptions/routes.ts`、`ExceptionsPage.tsx`、`tablet/ExceptionsPage.tsx` | `notifications-dashboard.test.ts`（跨部门 404、受理/解决）、`audit-fixes.test.ts`（职责范围校验、上报人读结论） | 待处理/处理中/已解决；管理员受理与解决；上报人可在“我的上报”看到状态、受理时间与处理结论 |
 | R23 审计 | M | **已验收** | `common/audit.ts`、`modules/audit/routes.ts` | `order-flow.test.ts`、`notifications-dashboard.test.ts`（脱敏/只读） | 关键写操作 + 失败；管理员检索为 F 切片 |
 | R24 重试与弱网 | M | **已验收** | `frontend/src/lib/api.ts`、`hooks.ts`、各表单 | `network-retry.spec.ts`（结果未知、草稿恢复、同键重试仅一单） | 持久待同步队列 F 未选做；本版本机草稿 |
-| R25 可靠性 | M | **已验收** | `db/database.ts`、`common/idempotency.ts`、各 service | `inventory.test.ts`（两连接并发/同键并发）、`atomicity.test.ts`（中途失败回滚）、`audit-fixes.test.ts`（审计失败回滚、批量删除整批校验）、全部 68 测试 | 事务/约束/幂等/条件更新；测试见报告 |
-| R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-01：`2026-12-01-clean-room-v1.9.0.log`（6 迁移）、`2026-12-01-backup-v1.9.0.txt`、`2026-12-01-restore-v1.9.0.txt`（integrity ok；订单 4、明细 4、附件 1，附件 SHA-256 校验） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
-| R27 AI 与文档 | M | **已验收（本次修复版重新核对）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests | 文档索引、追溯表、测试报告、AI 说明；README/交付说明/功能状态已对齐 v1.9.0 | 与当前版本一致；未实现项如实标注 |
+| R25 可靠性 | M | **已验收** | `db/database.ts`、`common/idempotency.ts`、各 service | `inventory.test.ts`（两连接并发/同键并发）、`atomicity.test.ts`（中途失败回滚）、`audit-fixes.test.ts`（审计失败回滚、批量删除整批校验）、全部 81 测试 | 事务/约束/幂等/条件更新；测试见报告 |
+| R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-07：`2026-12-07-clean-room-v1.13.0.log`（npm ci / typecheck / 81 测试 / build / 7 迁移 / seed / health 200 / login 200）、`2026-12-07-backup-v1.13.0.txt`、`2026-12-07-restore-v1.13.0.txt`（integrity ok；订单 6、明细 6、附件 0；恢复实例 health 200 / login 200；另用带 1 个附件的隔离备份恢复，附件 SHA-256 校验通过、登录后下载 HTTP 200、PDF 魔数 %PDF-，见 `2026-12-07-restore-attachments-v1.13.0.txt`） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
+| R27 AI 与文档 | M | **已验收（本次修复版重新核对）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests | 文档索引、追溯表、测试报告、AI 说明；README/交付说明/功能状态已对齐 v1.13.0 | 与当前 v1.13.0 一致；未实现项如实标注 |
 
 ## 1.9 v1.9.0 用户追加增强（非原 M）
 
@@ -127,7 +127,7 @@
 | --- | --- | --- | --- | --- |
 | R01 F 账户生命周期 | 部分 | **切片已验收** | 停用账号/重置密码撤销旧会话；角色变更、受控设备、管理员账户管理未做 | `master-session.test.ts` |
 | R07 F 多部门/分批反馈 | 部分 | **切片已验收** | 多任务/多部门并行、逐任务反馈与质检；部门任意顺序回流、超量授权未做 | `order-ops.test.ts` |
-| R09 F 部分合格/返工/报废 | 部分 | **部分实现** | 已实现整条 QC 记录的 PASS/REWORK/SCRAP、返工后补产复检；**未实现** 20% 阈值、按数量混合处置（70 合格/20 返工/10 报废）、返工关联原生产单/原 QC、报废原因强制。UI/API 已接受 REWORK/SCRAP，不再声称“未选做/拒绝” | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`audit-fixes.test.ts` |
+| R09 F 部分合格/返工/报废 | 部分 | **部分实现** | 品控可判定整条 QC 记录的 REWORK/SCRAP 并由管理员确认 PASS；返工后补产复检；**未实现** 20% 阈值、按数量混合处置（70 合格/20 返工/10 报废）、返工关联原生产单/原 QC、报废原因强制。 | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`audit-fixes.test.ts` |
 | R12 F 10 分钟撤销 | 否 | 未选做 | 五类业务记录撤销统一 409，不删除记录；额外实现 12h 待采购撤销、进行中撤回与标记删除，单列为“用户追加扩展” | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts` |
 | R17 F 多类型/多层级/软删除 | 部分 | **切片已验收** | 订单级 PDF/PNG/JPG、20MB；多层级、软删除/清理未做 | `f-extensions.test.ts` |
 | R19 F 多报表/历史 | 部分 | **切片已验收** | 订单 + 库存 xlsx；采购/生产/质检/发货报表、完整导出历史未做 | `f-extensions.test.ts` |
@@ -151,4 +151,4 @@
 
 - R01-R27 中适用 M **已验收**；R06、R18 按范围表 **不适用**；R12 为 M 边界并增加用户要求的 12h 撤销、进行中撤回与软删除；这些用户追加能力单列，不冒充原 M/F 范围。
 - F 切片：R01/R07/R09/R17/R19/R20/R22/R23；其中 R09 明确为“部分实现”，边界见上表；未把 F 计入 M 完成度。
-- 失败与修复历史保留在测试报告；没有删测试、放宽断言或关闭类型检查。本次后端测试 81/81、E2E 5/5。
+- 失败与修复历史保留在测试报告；没有删测试、放宽断言或关闭类型检查。本次后端测试 81/81、E2E 5/5。R26 已于 v1.13.0 重跑干净环境与备份恢复。

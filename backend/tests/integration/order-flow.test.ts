@@ -277,6 +277,17 @@ test('质检录入与管理员放行分离，重复 PASS 不重复放行', async
   assert.equal(record.statusCode, 201, record.body);
   qcId = record.json().data.id;
 
+  // M 要求“录入与管理员 PASS 决策分离”：品控不能自行放行。
+  const qcPassAttempt = await call(
+    env.app,
+    qc,
+    'POST',
+    `/qc-records/${qcId}/decision`,
+    { decision: 'PASS' },
+    key('qc-pass-denied')
+  );
+  assert.equal(qcPassAttempt.statusCode, 403, qcPassAttempt.body);
+
   const decision = await call(env.app, admin, 'POST', `/qc-records/${qcId}/decision`, { decision: 'PASS' }, key('pass'));
   assert.equal(decision.statusCode, 200, decision.body);
   assert.equal(decision.json().data.orderStatus, 'QC_DONE');

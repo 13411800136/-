@@ -1,5 +1,5 @@
 requirement,m_status,implementation,api,tables,tests,result,notes
-R01 身份与会话,已验收,modules/auth/routes.ts; common/auth.ts; common/crypto.ts,POST /auth/login; GET /auth/me; POST /auth/logout,users;sessions;audit_logs,tests/integration/auth.test.ts;master-session.test.ts;tests/e2e/full-flow.spec.ts,68/68 + 4/4 通过,真实会话与角色；停用撤销旧会话
+R01 身份与会话,已验收,modules/auth/routes.ts; common/auth.ts; common/crypto.ts,POST /auth/login; GET /auth/me; POST /auth/logout,users;sessions;audit_logs,tests/integration/auth.test.ts;master-session.test.ts;tests/e2e/full-flow.spec.ts,81/81 + 5/5 通过,真实会话与角色；停用撤销旧会话
 R02 基础数据,已验收,modules/master/routes.ts,GET/POST/PATCH /customers /suppliers /parts /departments /users,users;departments;customers;suppliers;parts,tests/integration/master-session.test.ts,通过,编码唯一；停用不删历史
 R03 业务订单,已验收,modules/orders/routes.ts; orders/service.ts; modules/master/auto-create.ts,GET/POST /orders; GET /orders/:id,orders;order_items;order_timeline;audit_logs,tests/integration/order-flow.test.ts;inline-master-qc-finance.test.ts;tests/e2e/full-flow.spec.ts,通过,单产品；输入新客户/新配件自动建档；无编辑取消
 R04 采购,已验收,modules/purchases/routes.ts,POST /orders/:id/purchase-orders,purchase_orders;purchase_items,tests/integration/order-flow.test.ts,通过,一单一采购单；价格快照
@@ -24,8 +24,8 @@ R22 异常上报,已验收（F 切片）,modules/exceptions/routes.ts; pages/tab
 R23 审计,已验收,common/audit.ts; modules/audit/routes.ts,GET /audit-logs,audit_logs,tests/integration/order-flow.test.ts;notifications-dashboard.test.ts,通过,脱敏；只读；管理员检索 F 切片
 R24 重试与弱网,已验收,frontend/lib/api.ts; hooks.ts; 各表单,写接口幂等键,idempotency_requests,tests/e2e/network-retry.spec.ts,通过,未知结果/草稿/同键重试
 R25 可靠性,已验收,db/database.ts; common/idempotency.ts; services,--,全部业务表,tests/integration/inventory.test.ts;atomicity.test.ts,通过,事务/约束/并发/回滚
-R26 环境交付,已验收,config.ts; migrate.ts; seed.ts; scripts/backup|restore,GET /health; GET /ready,--,tests/reports/2026-12-01-v1.9.0.md;本轮 setup/backup/restore,通过,干净安装；001-006 迁移；备份恢复 integrity ok；订单/明细/附件核对
-R27 AI 与文档,已验收（本次修复版重新核对）,PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests,--,--,本报告/追溯/功能状态/文档一致性检查,通过,与 v1.9.0 实现一致；旧报告标历史；未实现项如实标注
+R26 环境交付,已验收,config.ts; migrate.ts; seed.ts; scripts/backup|restore,GET /health; GET /ready,--,tests/reports/2026-12-07-clean-room-v1.13.0.log;2026-12-07-backup-v1.13.0.txt;2026-12-07-restore-v1.13.0.txt,通过,干净安装；001-006 迁移；备份恢复 integrity ok；订单/明细/附件核对
+R27 AI 与文档,已验收（本次修复版重新核对）,PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests,--,--,本报告/追溯/功能状态/文档一致性检查,通过,与 v1.13.0 实现一致；旧报告标历史；未实现项如实标注
 MSG-01 内部消息,已验收,modules/messages/routes.ts; pages/MessagesPage.tsx,GET/POST /messages; GET /messages/inbox; GET /messages/sent; POST /messages/:id/read,internal_messages;audit_logs,tests/integration/messages.test.ts;tests/evidence/e2e/12-internal-messages.png,41/41 + 浏览器通过,岗位间沟通；关联职责范围订单；未读/已读
 X01 多部门生产,已验收,modules/production/routes.ts; OrderDetailPage; ProductionModal,POST /orders/:id/production-orders（多任务）,production_orders;production_feedbacks,tests/integration/order-ops.test.ts;18-multi-department-production.png,41/41 + 浏览器通过,任务合计≤订单量；逐任务反馈/质检
 X02 12h撤销,已验收,modules/orders/routes.ts; CancelOrderModal,POST /orders/:id/cancel,orders.cancelled_at;audit_logs;order_timeline,tests/integration/order-ops.test.ts;16/17 截图,41/41 + 浏览器通过,管理员；待采购；≤12h；记录原因

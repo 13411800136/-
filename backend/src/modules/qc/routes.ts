@@ -365,6 +365,9 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
     const key = requireIdempotencyKey(request);
     const input = validate(decisionSchema, request.body);
     const actor = request.auth!.user;
+    if (input.decision === 'PASS' && actor.role !== 'ADMIN') {
+      throw errors.forbidden('PASS 放行必须由管理员确认，品控只能记录检验结果或判定返工/报废');
+    }
     const qc = db.get<{
       id: string;
       production_order_id: string;

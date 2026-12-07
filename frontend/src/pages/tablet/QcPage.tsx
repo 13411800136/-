@@ -39,7 +39,7 @@ export function QcPage() {
       <PageHeader
         eyebrow="QUALITY CONTROL"
         title="质检队列"
-        description="品控录入结果并自行处置放行、返工或报废；管理员可复核。补产复检通过后自动进入包装。"
+        description="品控录入结果并判定返工/报废；PASS 放行由管理员确认。补产复检通过后自动进入包装。"
         actions={
           <Button variant="secondary" size="sm" icon={<RefreshCw size={15} />} onClick={refreshAll}>
             刷新队列
@@ -63,7 +63,7 @@ export function QcPage() {
         <div>
           <CheckCircle2 size={18} />
           <span>放行权限</span>
-          <strong className="small">品控 + 管理员</strong>
+          <strong className="small">管理员</strong>
         </div>
       </div>
 
@@ -126,7 +126,7 @@ export function QcPage() {
         <QcHistoryView data={history.data} loading={history.loading} error={history.error} onRetry={history.reload} onDecided={refreshAll} />
       )}
       <p className="page-footnote">
-        不合格必须如实上报：品控可直接判定返工或报废，不合格数量不会计入可包装量；补产并复检通过后自动进入包装。
+        不合格必须如实上报：品控可判定返工或报废，PASS 放行由管理员确认；不合格数量不计入可包装量，补产复检通过后自动进入包装。
       </p>
     </div>
   );
@@ -148,8 +148,8 @@ function QcHistoryView({
   const toast = useToast();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const decide = async (item: QcHistoryItem, decision: 'PASS' | 'REWORK' | 'SCRAP') => {
-    const label = decision === 'PASS' ? '放行' : decision === 'REWORK' ? '返工' : '报废';
+  const decide = async (item: QcHistoryItem, decision: 'REWORK' | 'SCRAP') => {
+    const label = decision === 'REWORK' ? '返工' : '报废';
     if (!(await confirmWorkflow({
       title: `确认${label}该批质检？`,
       message: `订单 ${item.orderNo}：合格 ${item.qualifiedQty} 件、不合格 ${item.unqualifiedQty} 件。`,
@@ -194,9 +194,7 @@ function QcHistoryView({
           {item.decision === null ? (
             <span className="history-actions">
               {item.unqualifiedQty === 0 ? (
-                <Button size="sm" loading={busyId === item.id} onClick={() => void decide(item, 'PASS')}>
-                  放行
-                </Button>
+                <span className="muted-note">等待管理员放行</span>
               ) : (
                 <>
                   <Button size="sm" variant="secondary" loading={busyId === item.id} onClick={() => void decide(item, 'REWORK')}>

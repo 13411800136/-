@@ -1,0 +1,16 @@
+﻿厂序 v1.13.0 干净环境复核摘要
+时间：2026-12-07 10:22:10
+干净目录：C:\Users\33562\AppData\Local\Temp\ff-cleanroom-v1.13.0
+来源：C:\Users\33562\Desktop\personalproduct\考核文件\厂序-v1.9.0-修复版
+
+检查项：
+- npm ci：通过
+- npm run typecheck：通过
+- npm run test：通过（后端 81/81）
+- npm run build：通过
+- npm run migrate：通过（7 个迁移）
+- npm run seed：通过（4 个合成订单、6 个用户）
+- npm run start（后端 dist）：健康检查 HTTP 200
+- 管理员登录接口：HTTP 200
+
+详细过程见 2026-12-07-clean-room-v1.13.0.log。

@@ -37,17 +37,17 @@ export function AppearanceMenu() {
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="外观与风格"
-        title="外观与风格"
+        aria-label="界面主题"
+        title="界面主题"
       >
         <Palette size={16} />
         <span className="appearance-label">{preset.label}</span>
       </button>
       {open ? (
-        <div className="appearance-panel" role="dialog" aria-label="外观与风格">
+        <div className="appearance-panel" role="dialog" aria-label="界面主题">
           <div className="appearance-head">
             <strong>界面风格</strong>
-            <small>随时切换，立即生效</small>
+            <small>所有风格均支持明暗模式</small>
           </div>
           <div className="style-grid">
             {STYLE_PRESETS.map((item) => (
@@ -71,32 +71,29 @@ export function AppearanceMenu() {
               </button>
             ))}
           </div>
-          {preset.darkCapable ? (
-            <>
-              <div className="appearance-head is-sub">
-                <strong>明暗模式</strong>
-                <small>仅暖棉纸风格支持自动切换</small>
-              </div>
-              <div className="appearance-modes">
-                {MODES.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={mode === item.id ? 'is-active' : ''}
-                      onClick={() => setMode(item.id)}
-                    >
-                      <Icon size={14} />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <p className="appearance-note">该风格有固定的明暗基调；切换回「暖棉纸」可继续使用自动/白天/夜间。</p>
-          )}
+          <div className="appearance-head is-sub">
+            <strong>明暗模式</strong>
+            <small>自动按北京时间 06:00–18:00 切换</small>
+          </div>
+          <div className="appearance-modes">
+            {MODES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={mode === item.id ? 'is-active' : ''}
+                  onClick={() => setMode(item.id)}
+                >
+                  <Icon size={14} />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="appearance-note">
+            生产现场建议使用「暖纸 / 工位线框」浅色；夜班使用夜间模式。玻璃与蓝天白墙为可选外观。
+          </p>
         </div>
       ) : null}
     </div>

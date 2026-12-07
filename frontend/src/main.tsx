@@ -8,6 +8,7 @@ import './styles/style-presets.css';
 import './styles/chat.css';
 import './styles/settings.css';
 import './styles/finish-fixes.css';
+import './styles/theme-system.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

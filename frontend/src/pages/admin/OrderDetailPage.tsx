@@ -519,7 +519,7 @@ export function OrderDetailPage() {
           <Card>
             <SectionTitle
               title="质检与放行"
-              hint="品控录入并自行处置，管理员可复核；只有 PASS 的合格量可进入包装"
+              hint="品控录入并判定返工/报废；PASS 放行由管理员确认；只有 PASS 的合格量可进入包装"
               action={
                 summary.allowedActions.includes('DECIDE_QC') && qcRecord ? (
                   <Button size="sm" variant="secondary" onClick={() => setModal({ type: 'qcDecision' })}>
