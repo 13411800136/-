@@ -1,6 +1,6 @@
 # 功能状态表：R01-R27
 
-版本：v1.15.0 / 2026-12-08
+版本：v1.15.1 / 2026-12-08
 状态定义：**已验收**＝当前版本有真实执行证据；**已实现待验收**＝代码完成但未跑对应场景；**部分实现**＝只完成申报切片；**未实现**；**不适用**＝范围表明确允许或明确不启用。未执行不填“通过”。
 
 ## 1. M 必做逐项状态
@@ -32,8 +32,8 @@
 | R23 审计 | M | **已验收** | `common/audit.ts`、`modules/audit/routes.ts` | `order-flow.test.ts`、`notifications-dashboard.test.ts`（脱敏/只读） | 关键写操作 + 失败；管理员检索为 F 切片 |
 | R24 重试与弱网 | M | **已验收** | `frontend/src/lib/api.ts`、`hooks.ts`、各表单 | `network-retry.spec.ts`（结果未知、草稿恢复、同键重试仅一单） | 持久待同步队列 F 未选做；本版本机草稿 |
 | R25 可靠性 | M | **已验收** | `db/database.ts`、`common/idempotency.ts`、各 service | `inventory.test.ts`（两连接并发/同键并发）、`atomicity.test.ts`（中途失败回滚）、`audit-fixes.test.ts`（审计失败回滚、批量删除整批校验）、全部 82 测试 | 事务/约束/幂等/条件更新；测试见报告 |
-| R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-08：`2026-12-08-clean-room-v1.15.0.log`（npm ci / typecheck / 82 测试 / build / 7 迁移 / seed / health 200 / login 200）、`2026-12-08-backup-v1.15.0.txt`、`2026-12-08-restore-v1.15.0.txt`（integrity ok；订单 6、明细 6、附件 0；恢复实例 health 200 / login 200；附件恢复沿用 `2026-12-07-restore-attachments-v1.13.0.txt`：1 个附件 SHA-256 校验通过、登录后下载 200、PDF 魔数 %PDF-） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
-| R27 AI 与文档 | M | **已验收（本次修复版重新核对）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests | 文档索引、追溯表、测试报告、AI 说明；README/交付说明/功能状态已对齐 v1.15.0 | 与当前 v1.13.2 一致；未实现项如实标注 |
+| R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-08：`2026-12-08-clean-room-v1.15.0.log`（npm ci / typecheck / 82 测试 / build / 7 迁移 / seed / health 200 / login 200）、`2026-12-08-backup-v1.15.0.txt`、`2026-12-08-restore-v1.15.0.txt`（integrity ok；订单 6、明细 6、附件 0；恢复实例 health 200 / login 200；附件恢复沿用 `2026-12-07-restore-attachments-v1.13.0.txt`：1 个附件 SHA-256 校验通过、登录后下载 200、PDF 魔数 %PDF-；v1.15.1 为前端补丁，未改迁移/数据库，环境证据沿用 v1.15.0） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
+| R27 AI 与文档 | M | **已验收（本次修复版重新核对）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests | 文档索引、追溯表、测试报告、AI 说明；README/交付说明/功能状态已对齐 v1.15.1 | 与当前 v1.13.2 一致；未实现项如实标注 |
 
 ## 1.14 v1.14.0 用户追加增强（非原 M）
 
@@ -44,6 +44,8 @@
 | 库存调整 -10/-1/+1/+10 快捷键 | **已验收** | `pages/admin/InventoryPage.tsx` | 浏览器实测 +10 → 1010、-1 → 1009；截图 `inventory-adjust-buttons-v2.png` |
 | 订单流程线 / 九阶段条重做 | **已验收** | `components/ProcessRail.tsx`、`pages/admin/order/OrderPanels.tsx`、`styles/theme-system.css` | 截图 `process-rail-light/dark.png`、`order-stage-stepper-v2.png` |
 | 动效规范与销售趋势平滑跟踪 | **已验收** | `styles/motion.css`、`components/DashboardCharts.tsx`、`docs/motion-guidelines.md` | 指针连续跟踪实测（guide x=128/288/448 连续变化）；截图 `sales-trend-hover.png`；E2E 5/5 |
+| 流程线空阶段反馈 | **已验收** | `components/ProcessRail.tsx` | 目标阶段 0 单时提示；截图 `process-rail-shipping-toast.png`；E2E 5/5 |
+| 风格切换颜色一致性 | **已验收** | `styles/theme-consistency.css` | 四套风格 × 明暗下的品牌图标、头像、外观卡、模式按钮均使用当前风格 token；截图 `settings-glass-dark-fixed.png`；E2E 5/5 |
 
 ## 1.9 v1.9.0 用户追加增强（非原 M）
 

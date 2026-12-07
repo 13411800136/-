@@ -2,6 +2,8 @@ import { Fragment } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ChevronRight } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
+import { api } from '../lib/api';
+import { useToast } from './ui';
 import type { Role } from '../lib/types';
 
 interface ProcessStage {
@@ -10,17 +12,18 @@ interface ProcessStage {
   label: string;
   adminTo: string;
   roleTo?: string;
+  status?: string;
   roles: Role[];
 }
 
 const STAGES: ProcessStage[] = [
   { key: 'create', no: '01', label: '建单', adminTo: '/admin/orders/new', roles: ['ADMIN'] },
-  { key: 'purchase', no: '02', label: '采购', adminTo: '/admin/orders?status=PURCHASING', roles: ['ADMIN'] },
-  { key: 'arrival', no: '03', label: '到货', adminTo: '/admin/orders?status=PURCHASING', roleTo: '/tablet/logistics', roles: ['ADMIN', 'LOGISTICS'] },
-  { key: 'production', no: '04', label: '生产', adminTo: '/admin/orders?status=IN_PRODUCTION', roleTo: '/tablet/production', roles: ['ADMIN', 'PRODUCTION'] },
-  { key: 'qc', no: '05', label: '质检', adminTo: '/admin/orders?status=PENDING_QC', roleTo: '/tablet/qc', roles: ['ADMIN', 'QC'] },
-  { key: 'packing', no: '06', label: '包装', adminTo: '/admin/orders?status=PACKING', roleTo: '/tablet/packing', roles: ['ADMIN', 'PACKING'] },
-  { key: 'shipping', no: '07', label: '发货', adminTo: '/admin/orders?status=SHIPPING', roleTo: '/tablet/logistics', roles: ['ADMIN', 'LOGISTICS'] }
+  { key: 'purchase', no: '02', label: '采购', adminTo: '/admin/orders?status=PURCHASING', status: 'PURCHASING', roles: ['ADMIN'] },
+  { key: 'arrival', no: '03', label: '到货', adminTo: '/admin/orders?status=PURCHASING', roleTo: '/tablet/logistics', status: 'PURCHASING', roles: ['ADMIN', 'LOGISTICS'] },
+  { key: 'production', no: '04', label: '生产', adminTo: '/admin/orders?status=IN_PRODUCTION', roleTo: '/tablet/production', status: 'IN_PRODUCTION', roles: ['ADMIN', 'PRODUCTION'] },
+  { key: 'qc', no: '05', label: '质检', adminTo: '/admin/orders?status=PENDING_QC', roleTo: '/tablet/qc', status: 'PENDING_QC', roles: ['ADMIN', 'QC'] },
+  { key: 'packing', no: '06', label: '包装', adminTo: '/admin/orders?status=PACKING', roleTo: '/tablet/packing', status: 'PACKING', roles: ['ADMIN', 'PACKING'] },
+  { key: 'shipping', no: '07', label: '发货', adminTo: '/admin/orders?status=SHIPPING', roleTo: '/tablet/logistics', status: 'SHIPPING', roles: ['ADMIN', 'LOGISTICS'] }
 ];
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -55,12 +58,29 @@ export function ProcessRail() {
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
+  const toast = useToast();
   if (!user) return null;
 
   const status = params.get('status') ?? '';
   const active = activeStage(location.pathname, status, user.role);
   const activeIndex = STAGES.findIndex((stage) => stage.key === active);
   const roleLabel = ROLE_LABELS[user.role];
+
+  const openStage = async (stage: ProcessStage, to?: string) => {
+    if (!to) return;
+    navigate(to);
+    if (user.role !== 'ADMIN' || !stage.status) return;
+    try {
+      const result = await api.get<{ pagination: { total: number } }>(
+        `/orders?page=1&pageSize=1&status=${encodeURIComponent(stage.status)}`
+      );
+      if (result.pagination.total === 0) {
+        toast.info(`${stage.label}阶段暂无订单`, '当前筛选下没有订单，点击「清除筛选」可查看全部订单。');
+      }
+    } catch {
+      // 计数只用于提示；失败时保持正常筛选跳转。
+    }
+  };
 
   return (
     <section className="process-rail" aria-label="订单流程">
@@ -91,7 +111,7 @@ export function ProcessRail() {
                 title={canAccess ? `进入${stage.label}工作区` : `当前身份不可操作${stage.label}，请切换演示身份`}
                 aria-current={state === 'active' ? 'step' : undefined}
                 onClick={() => {
-                  if (to) navigate(to);
+                  void openStage(stage, to);
                 }}
               >
                 <span className="process-marker">
