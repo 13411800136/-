@@ -9,6 +9,7 @@ import './styles/chat.css';
 import './styles/settings.css';
 import './styles/finish-fixes.css';
 import './styles/theme-system.css';
+import './styles/motion.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { api } from '../lib/api';
@@ -59,36 +59,76 @@ function buildPoints(values: number[], max: number): ChartPoint[] {
 }
 
 export function SalesTrend({ rows }: { rows: SalesTrendRow[] }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [pointer, setPointer] = useState<{ x: number; index: number } | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const pendingXRef = useRef<number | null>(null);
   const max = useMemo(() => Math.max(...rows.flatMap((row) => [row.salesCents, row.purchaseCents]), 1), [rows]);
   const sales = useMemo(() => buildPoints(rows.map((row) => row.salesCents), max), [rows, max]);
   const purchase = useMemo(() => buildPoints(rows.map((row) => row.purchaseCents), max), [rows, max]);
   const salesLine = sales.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
   const purchaseLine = purchase.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
   const areaPath = `${sales.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ')} L612,220 L28,220 Z`;
-  const active = hover !== null ? rows[hover] : null;
-  const activeSales = hover !== null ? sales[hover] : null;
-  const activePurchase = hover !== null ? purchase[hover] : null;
+  const activeIndex = pointer?.index ?? null;
+  const active = activeIndex !== null ? rows[activeIndex] : null;
+  const activePurchase = activeIndex !== null ? purchase[activeIndex] : null;
+  const guideX = pointer?.x ?? null;
 
-  const onMove = (event: React.MouseEvent<SVGSVGElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 640;
-    const step = (640 - 56) / Math.max(1, rows.length - 1);
-    const index = Math.min(rows.length - 1, Math.max(0, Math.round((x - 28) / step)));
-    setHover(index);
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const updatePointer = (x: number) => {
+    pendingXRef.current = x;
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      const nextX = pendingXRef.current;
+      if (nextX === null) return;
+      const step = (640 - 56) / Math.max(1, rows.length - 1);
+      const index = Math.min(rows.length - 1, Math.max(0, Math.round((nextX - 28) / step)));
+      setPointer({ x: nextX, index });
+    });
   };
 
-  const tooltipX = activeSales ? Math.min(448, Math.max(12, activeSales.x - 74)) : 12;
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = Math.min(612, Math.max(28, ((event.clientX - rect.left) / rect.width) * 640));
+    updatePointer(x);
+  };
+
+  const onPointerLeave = () => {
+    pendingXRef.current = null;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setPointer(null);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const step = (640 - 56) / Math.max(1, rows.length - 1);
+    const baseIndex = activeIndex ?? Math.round((640 - 28) / step);
+    const nextIndex = Math.min(rows.length - 1, Math.max(0, baseIndex + (event.key === 'ArrowRight' ? 1 : -1)));
+    setPointer({ x: 28 + nextIndex * step, index: nextIndex });
+  };
 
   return (
     <div className="erp-trend-chart">
       <svg
         viewBox="0 0 640 220"
         role="img"
-        aria-label="近 6 个月销售趋势，可用鼠标查看每月数值"
+        aria-label="近 6 个月销售趋势，移动鼠标或使用左右方向键查看每月数值"
         className="erp-trend-svg"
-        onMouseMove={onMove}
-        onMouseLeave={() => setHover(null)}
+        tabIndex={0}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+        onPointerDown={onPointerMove}
+        onKeyDown={onKeyDown}
+        onBlur={() => setPointer(null)}
       >
         <defs>
           <linearGradient id="erpAreaFill" x1="0" y1="0" x2="0" y2="1">
@@ -104,16 +144,16 @@ export function SalesTrend({ rows }: { rows: SalesTrendRow[] }) {
             {compactMoney(max * (1 - line / 2))}
           </text>
         ))}
-        <path d={areaPath} fill="url(#erpAreaFill)" />
+        <path d={areaPath} fill="url(#erpAreaFill)" className="erp-chart-area" />
         <polyline points={purchaseLine} className="erp-chart-line erp-chart-line-purchase" />
-        <polyline points={salesLine} className="erp-chart-line erp-chart-line-sales" />
+        <polyline points={salesLine} pathLength={1} className="erp-chart-line erp-chart-line-sales" />
         {sales.map((point, index) => (
           <circle
             key={rows[index]?.month ?? index}
             cx={point.x}
             cy={point.y}
-            r={hover === index ? 5 : 3.5}
-            className={`erp-chart-dot${hover === index ? ' is-hover' : ''}`}
+            r={activeIndex === index ? 5 : 3.5}
+            className={`erp-chart-dot${activeIndex === index ? ' is-hover' : ''}`}
           />
         ))}
         {rows.map((row, index) => (
@@ -121,25 +161,35 @@ export function SalesTrend({ rows }: { rows: SalesTrendRow[] }) {
             {monthLabel(row.month)}
           </text>
         ))}
-        {active && activeSales && activePurchase ? (
+        {guideX !== null && activePurchase ? (
           <g className="erp-chart-tooltip" pointerEvents="none">
-            <line x1={activeSales.x} x2={activeSales.x} y1="24" y2="196" className="erp-chart-guide" />
+            <line x1={guideX} x2={guideX} y1="24" y2="196" className="erp-chart-guide" />
             <circle cx={activePurchase.x} cy={activePurchase.y} r="4" className="erp-chart-dot is-hover is-purchase" />
-            <rect x={tooltipX} y="16" width="152" height="66" rx="8" className="erp-chart-tooltip-bg" />
-            <text x={tooltipX + 12} y="35" className="erp-chart-tooltip-title">
-              {monthLabel(active.month)} · 近 6 个月
-            </text>
-            <circle cx={tooltipX + 14} cy="49" r="3" className="erp-chart-tooltip-dot is-sales" />
-            <text x={tooltipX + 22} y="53" className="erp-chart-tooltip-row">
-              销售额 {moneyFull(active.salesCents)}
-            </text>
-            <circle cx={tooltipX + 14} cy="66" r="3" className="erp-chart-tooltip-dot is-purchase" />
-            <text x={tooltipX + 22} y="70" className="erp-chart-tooltip-row">
-              采购额 {moneyFull(active.purchaseCents)}
-            </text>
           </g>
         ) : null}
       </svg>
+      {active && guideX !== null ? (
+        <div
+          className="erp-chart-tooltip-html"
+          role="status"
+          aria-live="polite"
+          style={{ '--tip-x': `${(guideX / 640) * 100}%` } as CSSProperties}
+        >
+          <strong>
+            {monthLabel(active.month)} <span>· 近 6 个月</span>
+          </strong>
+          <div className="erp-chart-tooltip-html-row">
+            <i className="is-sales" />
+            <span>销售额</span>
+            <b>{moneyFull(active.salesCents)}</b>
+          </div>
+          <div className="erp-chart-tooltip-html-row">
+            <i className="is-purchase" />
+            <span>采购额</span>
+            <b>{moneyFull(active.purchaseCents)}</b>
+          </div>
+        </div>
+      ) : null}
       <p className="erp-chart-hint">鼠标移入折线可查看每月金额</p>
     </div>
   );

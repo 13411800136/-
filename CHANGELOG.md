@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.15.0 — 2026-12-08
+
+### 动效规范与销售趋势平滑跟踪
+
+- 引入 GitHub 开源动效 skill **design-motion-principles**（MIT，commit `4a9ca87`）的“频率门”与 Emil/Jakub 权重，应用到本项目：
+  - 页面进入 220ms 轻位移 + 失焦；
+  - 弹窗 190ms、账号菜单 140ms 的定向入场；
+  - 销售趋势折线 620ms 绘制、面积淡入；
+  - 全部动画支持 `prefers-reduced-motion`，不引入 Framer Motion/GSAP 依赖。
+- 销售趋势鼠标跟踪改为连续跟随：pointermove + requestAnimationFrame 合并到每帧，竖向参考线与提示框跟着指针走，不再吸附跳动；提示框改为 HTML 卡片，字号可读；支持键盘左右方向键查看。
+- 验证：后端 **82/82**、E2E **5/5**、typecheck / build 通过。
+- 说明文档：`docs/motion-guidelines.md`。
+
 ## v1.14.0 — 2026-12-08
 
 ### 界面设置、流水报表、库存快捷键与流程线重构

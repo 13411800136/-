@@ -1,0 +1,213 @@
+/* ============================================================
+   动效层（v1.15.0）
+   设计依据：design-motion-principles（kylezantos，MIT）
+   - SaaS / 生产力工具权重：Emil 主、Jakub 次
+   - 只做低频、功能性动效；高频操作保持即时
+   - 只用 transform / opacity / filter；全部支持 prefers-reduced-motion
+   ============================================================ */
+
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-chart: 620ms;
+}
+
+/* 页面进入：轻位移 + 轻微失焦，帮助确认“页面已切换” */
+.page-content > div:not(.process-rail) {
+  animation: motion-page-enter var(--motion-base) var(--motion-ease) both;
+}
+
+@keyframes motion-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* 弹窗：从轻微缩小 + 上移进入，时长控制在 200ms 内 */
+.modal-backdrop {
+  animation: motion-fade var(--motion-fast) ease-out both;
+}
+
+.modal-panel {
+  animation: motion-modal-enter 190ms var(--motion-ease) both;
+  transform-origin: center top;
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes motion-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* 下拉菜单：从触发器方向展开，而不是从中心 */
+.account-panel {
+  transform-origin: top right;
+  animation: motion-dropdown-enter var(--motion-fast) var(--motion-ease-out) both;
+}
+
+@keyframes motion-dropdown-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 销售趋势：折线绘制 + 面积淡入，帮助视线建立“时间从左到右”的方向 */
+.erp-chart-line-sales {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: motion-chart-draw var(--motion-chart) var(--motion-ease-out) 40ms both;
+}
+
+/* 采购折线本身是虚线：只做淡入，避免 dash 动画破坏虚线语义 */
+.erp-chart-line-purchase {
+  animation: motion-fade 460ms ease-out 120ms both;
+}
+
+.erp-chart-area {
+  opacity: 0;
+  animation: motion-area-in 480ms var(--motion-ease-out) 180ms both;
+}
+
+.erp-trend-chart {
+  position: relative;
+}
+
+.erp-chart-tooltip-html {
+  position: absolute;
+  top: 12px;
+  left: clamp(92px, var(--tip-x, 50%), calc(100% - 92px));
+  z-index: 2;
+  width: 184px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: motion-tooltip-in 110ms ease-out both;
+}
+
+.erp-chart-tooltip-html > strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.erp-chart-tooltip-html > strong span {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.erp-chart-tooltip-html-row {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.erp-chart-tooltip-html-row i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.erp-chart-tooltip-html-row i.is-sales {
+  background: var(--primary);
+}
+
+.erp-chart-tooltip-html-row i.is-purchase {
+  background: var(--warning);
+}
+
+.erp-chart-tooltip-html-row b {
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes motion-chart-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes motion-area-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes motion-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 尊重系统“减少动态效果”：保留最终状态，直接关闭动画 */
+@media (prefers-reduced-motion: reduce) {
+  .page-content > div:not(.process-rail),
+  .modal-backdrop,
+  .modal-panel,
+  .account-panel,
+  .erp-chart-line-sales,
+  .erp-chart-line-purchase,
+  .erp-chart-area,
+  .erp-chart-tooltip-html {
+    animation: none !important;
+  }
+
+  .erp-chart-line-sales {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+
+  .erp-chart-area {
+    opacity: 1;
+  }
+}

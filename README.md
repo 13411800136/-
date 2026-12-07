@@ -1,6 +1,6 @@
 # 厂序 FactoryFlow · 工厂业务协同管理系统
 
-第三轮考核项目 · v1.14.0 · 2026-12-08
+第三轮考核项目 · v1.15.0 · 2026-12-08
 
 仓库：<https://github.com/13411800136/->
 [![CI](https://github.com/13411800136/-/actions/workflows/ci.yml/badge.svg)](https://github.com/13411800136/-/actions/workflows/ci.yml)
@@ -11,13 +11,14 @@
 
 ## 1. 用途、版本与功能状态
 
-- 产品版本：`1.14.0`
-- 交付基线：2026-12-08 工作区版本（`v1.14.0`；Git 提交号由交付时仓库记录）
+- 产品版本：`1.15.0`
+- 交付基线：2026-12-08 工作区版本（`v1.15.0`；Git 提交号由交付时仓库记录）
 - 运行形态：单进程 Node.js 服务，生产模式同时提供 `/api/v1` 与构建后的前端静态文件
 - 核心闭环：管理员建单 → 采购 → 物流到货 → 管理员下发生产 → 生产反馈 → 管理员下发质检 → 品控录入（可含不合格）→ 管理员 PASS/返工/报废 → 必要时补产复检 → 下发包装 → 包装 → 管理员确认发货 → 物流发货 → 完成
 - v1.1.0 增强：退出登录二次确认；物流/品控/包装历史记录；现场与管理员之间的内部消息；基础数据字段名按客户/供应商/配件区分；已完整到货的任务自动离开待办队列
 - v1.2.0 增强：订单附件上限 20MB；生产按部门拆多个任务并行；生产反馈完成即离开待办并进入历史；客户税号/地址选填；管理员 12 小时内撤销待采购订单并留痕；订单列表批量确认发货
 - v1.3.0 F 切片：7 天内/逾期交期提醒（每日去重）；附件支持 PDF/PNG/JPG；库存台账 xlsx 导出
+- v1.15.0 动效：按 GitHub design-motion-principles skill 的“频率门”筛选动效，加入页面/弹窗/菜单入场与图表绘制；销售趋势改为鼠标连续跟踪、HTML 提示框与键盘左右键查看；全部动效支持 prefers-reduced-motion。
 - v1.14.0 界面与报表：界面风格/明暗设置移入「系统设置 → 界面外观」；订单流水新增月度/年度流水报表（最近 12 个月、最近 5 年）；库存调整改为 -10/-1/+1/+10 快捷键；订单流程线与订单详情阶段条重做为轻卡片步骤条。
 - v1.13.2 视觉打磨：删除侧栏重复的退出登录入口，只保留右上角账号菜单；表格悬停改为 `tr` 上色 + `td` 透明并修复夜间遮盖；`#fff`/`#fafafa`/`#f5f5f5` 硬编码表面全部改为语义 token，`tone-*` 与状态标签统一引用主题色，筛选条与表格字号统一 13px；四套风格 × 昼夜 8 组合实测整页纯白背景为 0。
 - v1.13.1 账号入口：右上角头像改为账号菜单，显示当前身份，并可快速进入业务看板/通知中心/内部消息/审计日志/系统设置或退出登录。
@@ -87,8 +88,8 @@ factory-system/
 
 - [PRD](PRD-factory.md) · [架构](docs/architecture.md) · [接口合同](docs/api-contract.md)
 - [数据字典](docs/data-dictionary.md) · [状态与数量](docs/state-and-quantity.md) · [权限](docs/permissions.md)
-- [功能状态](docs/feature-status.md) · [运维手册](docs/operations.md) · [测试记录](tests/reports/2026-12-08-v1.14.0.md)（历史版本：[v1.13.1](tests/reports/2026-12-07-v1.14.0.md)、[v1.3.0](tests/reports/2026-11-03-acceptance.md)）
-- [设计系统](DESIGN.md) · [设计方向](docs/design-direction.md)
+- [功能状态](docs/feature-status.md) · [运维手册](docs/operations.md) · [测试记录](tests/reports/2026-12-08-v1.15.0.md)（历史版本：[v1.14.0](tests/reports/2026-12-08-v1.14.0.md)、[v1.3.0](tests/reports/2026-11-03-acceptance.md)）
+- [设计系统](DESIGN.md) · [设计方向](docs/design-direction.md) · [动效规范](docs/motion-guidelines.md)
 - [实施计划](tasks/plan.md) · [任务清单](tasks/todo.md) · [AI 协作说明](docs/ai-collaboration.md)
 
 ## 4. 配置

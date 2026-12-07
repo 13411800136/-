@@ -1,0 +1,10 @@
+﻿=== 厂序 v1.15.0 干净环境复核 ===
+时间：2026-12-07 18:17:22
+干净目录：C:\Users\33562\AppData\Local\Temp\ff-cleanroom-v1.15.0
+npm ci：0
+typecheck：0
+后端测试：0（ℹ pass 82）
+build：0
+migrate：0
+seed：0
+运行时：health=200 login=200 counts={"migrations":7,"orders":4,"users":6}
