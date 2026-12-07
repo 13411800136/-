@@ -24,6 +24,7 @@ import { useAuth } from './AuthContext';
 import { GlobalSearch } from './GlobalSearch';
 import { ProcessRail } from '../components/ProcessRail';
 import { AppearanceMenu } from '../components/AppearanceMenu';
+import { AccountMenu } from '../components/AccountMenu';
 import { Button, Modal, RoleBadge } from '../components/ui';
 import { api } from '../lib/api';
 import { initials } from '../lib/format';
@@ -270,7 +271,7 @@ export function AppShell() {
                 {unread > 0 ? <span className="bell-dot">{unread > 9 ? '9+' : unread}</span> : null}
               </button>
             ) : null}
-            <span className="topbar-avatar">{initials(user.displayName)}</span>
+            <AccountMenu />
           </div>
         </header>
         <main className="page-content">
@@ -278,7 +279,7 @@ export function AppShell() {
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>厂序 FactoryFlow · v1.13.0</span>
+          <span>厂序 FactoryFlow · v1.13.1</span>
           <span>业务时区 Asia/Shanghai · 仅合成演示数据</span>
         </footer>
       </div>

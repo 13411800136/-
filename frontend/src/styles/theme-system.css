@@ -716,3 +716,214 @@ html[data-theme='dark'][data-style='glass'] .erp-hero {
     font-size: 11.5px;
   }
 }
+
+/* ---------- 05 顶栏账号菜单：让头像/系统图标变成快捷入口 ---------- */
+
+.account-menu {
+  position: relative;
+}
+
+.account-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 3px 8px 3px 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.account-trigger:hover,
+.account-trigger.is-open {
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+}
+
+.account-trigger:active {
+  transform: scale(0.98);
+}
+
+.account-trigger-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  max-width: 110px;
+  line-height: 1.15;
+}
+
+.account-trigger-copy strong {
+  overflow: hidden;
+  max-width: 110px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-trigger-copy small {
+  overflow: hidden;
+  max-width: 110px;
+  color: var(--faint);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-chevron {
+  flex: none;
+  color: var(--faint);
+  transition: transform 0.16s ease;
+}
+
+.account-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.account-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 95;
+  width: 272px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow-float);
+  animation: account-pop 0.18s ease both;
+}
+
+@keyframes account-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-avatar-lg {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font-size: 13px;
+}
+
+.account-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.account-head strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-head span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-links {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+}
+
+.account-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.account-link svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.account-link:hover {
+  background: var(--primary-bg);
+  color: var(--primary-active);
+}
+
+.account-link:hover svg {
+  color: var(--primary);
+}
+
+.account-logout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 8px 8px;
+  background: transparent;
+  color: var(--error);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-logout:hover {
+  background: var(--error-bg);
+}
+
+.account-logout:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+html[data-style='line'] .account-trigger,
+html[data-style='line'] .account-panel,
+html[data-style='line'] .account-link,
+html[data-style='line'] .account-logout {
+  border-radius: 2px;
+}
+
+html[data-theme='dark'] .account-panel {
+  border-color: var(--line-strong);
+}
+
+@media (max-width: 900px) {
+  .account-trigger-copy,
+  .account-chevron {
+    display: none;
+  }
+
+  .account-trigger {
+    padding: 3px;
+  }
+}
