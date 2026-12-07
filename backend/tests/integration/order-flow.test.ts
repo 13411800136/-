@@ -428,4 +428,12 @@ test('订单流水提供月度与年度报表', async () => {
   const current = data.periods.monthly[data.periods.monthly.length - 1];
   assert.ok(current.orders >= 1, current);
   assert.ok(current.salesCents > 0, current);
+
+  const sixMonths = await call(env.app, admin, 'GET', '/finance/summary?months=6');
+  assert.equal(sixMonths.statusCode, 200, sixMonths.body);
+  assert.equal(sixMonths.json().data.periods.monthly.length, 6);
+  assert.match(sixMonths.json().data.periodScopeNote, /6 个月/);
+
+  const capped = await call(env.app, admin, 'GET', '/finance/summary?months=999');
+  assert.equal(capped.json().data.periods.monthly.length, 36);
 });

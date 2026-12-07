@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BarChart3, CircleDollarSign, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, BarChart3, CircleDollarSign, Eye, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { fmtDateTime, fmtMoney, STATUS_TONE } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
 import type { OrderStatus } from '../../lib/types';
-import { Button, Card, EmptyState, ErrorState, LoadingState, PageHeader, StatusPill, useToast } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorState, LoadingState, Modal, PageHeader, Select, StatusPill, useToast } from '../../components/ui';
 
 interface FinanceOrder {
   id: string;
@@ -42,6 +42,12 @@ interface PeriodReport {
   profitCents: number;
 }
 
+function beijingPeriodOf(iso: string, mode: 'monthly' | 'yearly'): string {
+  const date = new Date(Date.parse(iso) + 8 * 60 * 60 * 1000);
+  if (mode === 'yearly') return String(date.getUTCFullYear());
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 interface FinanceSummary {
   generatedAt: string;
   businessDate: string;
@@ -70,7 +76,15 @@ export function FinancePage() {
   const toast = useToast();
   const [refreshing, setRefreshing] = useState(false);
   const [reportMode, setReportMode] = useState<'monthly' | 'yearly'>('monthly');
-  const summary = useAsync<FinanceSummary>(() => api.get('/finance/summary'), []);
+  const [monthCount, setMonthCount] = useState(12);
+  const [selectedPeriod, setSelectedPeriod] = useState<{
+    row: PeriodReport;
+    mode: 'monthly' | 'yearly';
+  } | null>(null);
+  const summary = useAsync<FinanceSummary>(
+    () => api.get(`/finance/summary?months=${monthCount}`),
+    [monthCount]
+  );
 
   const refresh = async () => {
     setRefreshing(true);
@@ -91,6 +105,14 @@ export function FinancePage() {
   const maxReportSales = Math.max(...reportRows.map((row) => row.salesCents), 1);
   const currentPeriod = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }).slice(0, reportMode === 'monthly' ? 7 : 4);
   const reportLabel = (period: string) => (reportMode === 'monthly' ? `${period.slice(5)}月` : `${period}年`);
+  const selectedOrders = selectedPeriod && data
+    ? data.orders.filter(
+        (order) =>
+          !order.cancelled &&
+          beijingPeriodOf(order.createdAt, selectedPeriod.mode) === selectedPeriod.row.period
+      )
+    : [];
+  const openPeriod = (row: PeriodReport) => setSelectedPeriod({ row, mode: reportMode });
 
   return (
     <div className="stack-lg">
@@ -212,13 +234,34 @@ export function FinancePage() {
                 <h2 className="finance-report-title"><BarChart3 size={17} /> 月度 / 年度流水</h2>
                 <p>{data.periodScopeNote ?? '按创建时间汇总有效订单的销售额、成本与利润。'}</p>
               </div>
+              {reportMode === 'monthly' ? (
+                <label className="finance-report-range">
+                  <span>显示范围</span>
+                  <Select
+                    value={monthCount}
+                    onChange={(event) => {
+                      setMonthCount(Number(event.target.value));
+                      setSelectedPeriod(null);
+                    }}
+                    aria-label="选择月度流水显示月份数量"
+                  >
+                    <option value={3}>近 3 个月</option>
+                    <option value={6}>近 6 个月</option>
+                    <option value={12}>近 12 个月</option>
+                    <option value={24}>近 24 个月</option>
+                  </Select>
+                </label>
+              ) : null}
               <div className="finance-report-switch" role="tablist" aria-label="流水报表周期">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={reportMode === 'monthly'}
                   className={reportMode === 'monthly' ? 'is-active' : ''}
-                  onClick={() => setReportMode('monthly')}
+                  onClick={() => {
+                    setReportMode('monthly');
+                    setSelectedPeriod(null);
+                  }}
                 >
                   月度
                 </button>
@@ -227,16 +270,31 @@ export function FinancePage() {
                   role="tab"
                   aria-selected={reportMode === 'yearly'}
                   className={reportMode === 'yearly' ? 'is-active' : ''}
-                  onClick={() => setReportMode('yearly')}
+                  onClick={() => {
+                    setReportMode('yearly');
+                    setSelectedPeriod(null);
+                  }}
                 >
                   年度
                 </button>
               </div>
             </div>
+            <div className="finance-report-legend" aria-label="流水图表颜色说明">
+              <span><i className="finance-report-legend-dot is-sales" />销售额（右侧数值）</span>
+              <span><i className="finance-report-legend-dot is-profit" />利润（绿色）</span>
+              <span className="finance-report-legend-note">点击月份行查看当月明细</span>
+            </div>
             <div className="finance-report-grid">
               <div className="finance-report-chart" aria-label={reportMode === 'monthly' ? '最近 12 个月销售额' : '最近 5 年销售额'}>
                 {reportRows.map((row) => (
-                  <div key={row.period} className={`finance-report-bar-row${row.period === currentPeriod ? ' is-current' : ''}`}>
+                  <button
+                    key={row.period}
+                    type="button"
+                    className={`finance-report-bar-row${row.period === currentPeriod ? ' is-current' : ''}`}
+                    onClick={() => openPeriod(row)}
+                    title={`查看 ${reportMode === 'monthly' ? row.period : `${row.period} 年`} 流水明细`}
+                    aria-label={`查看 ${reportMode === 'monthly' ? row.period : `${row.period} 年`} 流水明细`}
+                  >
                     <span className="finance-report-period">{reportLabel(row.period)}</span>
                     <div className="finance-report-bar-track">
                       <span
@@ -249,8 +307,8 @@ export function FinancePage() {
                       />
                     </div>
                     <strong>{fmtMoney(row.sales)}</strong>
-                    <span className="finance-report-bar-profit-text">{fmtMoney(row.profit)}</span>
-                  </div>
+                    <span className={`finance-report-bar-profit-text${row.profitCents < 0 ? ' negative' : ''}`}>{fmtMoney(row.profit)}</span>
+                  </button>
                 ))}
               </div>
               <div className="table-wrap finance-report-table-wrap">
@@ -263,17 +321,31 @@ export function FinancePage() {
                       <th className="num">成本合计</th>
                       <th className="num">利润</th>
                       <th className="num">毛利率</th>
+                      <th />
                     </tr>
                   </thead>
                   <tbody>
                     {[...reportRows].reverse().map((row) => (
-                      <tr key={row.period} className={row.period === currentPeriod ? 'is-current' : undefined}>
+                      <tr
+                        key={row.period}
+                        className={`row-clickable${row.period === currentPeriod ? ' is-current' : ''}`}
+                        tabIndex={0}
+                        title={`查看 ${reportMode === 'monthly' ? row.period : `${row.period} 年`} 流水明细`}
+                        onClick={() => openPeriod(row)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            openPeriod(row);
+                          }
+                        }}
+                      >
                         <td><strong>{reportMode === 'monthly' ? row.period : `${row.period} 年`}</strong></td>
                         <td className="num">{row.orders}</td>
                         <td className="num money">{fmtMoney(row.sales)}</td>
                         <td className="num money">{fmtMoney((row.purchaseCents + row.productionCents) / 100)}</td>
                         <td className={`num money ${row.profitCents < 0 ? 'negative' : ''}`}>{fmtMoney(row.profit)}</td>
                         <td className="num">{row.margin}%</td>
+                        <td className="num"><Eye size={14} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -337,6 +409,98 @@ export function FinancePage() {
           </Card>
         </>
       )}
+
+      <Modal
+        open={Boolean(selectedPeriod)}
+        onClose={() => setSelectedPeriod(null)}
+        title={
+          selectedPeriod
+            ? `${selectedPeriod.row.period} ${selectedPeriod.mode === 'monthly' ? '月度' : '年度'}流水`
+            : '流水明细'
+        }
+        subtitle={
+          selectedPeriod
+            ? `${selectedOrders.length} 张有效订单 · 已撤销/已删除订单不计入 · 按创建时间归属北京${selectedPeriod.mode === 'monthly' ? '月份' : '年份'}`
+            : undefined
+        }
+        size="lg"
+        footer={
+          <Button variant="secondary" onClick={() => setSelectedPeriod(null)}>
+            关闭
+          </Button>
+        }
+      >
+        {selectedPeriod ? (
+          <>
+            <div className="finance-period-kpis">
+              <div>
+                <span>销售额</span>
+                <strong>{fmtMoney(selectedPeriod.row.sales)}</strong>
+              </div>
+              <div>
+                <span>成本合计</span>
+                <strong>{fmtMoney((selectedPeriod.row.purchaseCents + selectedPeriod.row.productionCents) / 100)}</strong>
+              </div>
+              <div>
+                <span>利润</span>
+                <strong className={selectedPeriod.row.profitCents < 0 ? 'negative' : ''}>
+                  {fmtMoney(selectedPeriod.row.profit)}
+                </strong>
+              </div>
+              <div>
+                <span>毛利率</span>
+                <strong>{selectedPeriod.row.margin}%</strong>
+              </div>
+            </div>
+
+            {selectedOrders.length > 0 ? (
+              <div className="table-wrap finance-period-table-wrap">
+                <table className="data-table finance-period-table">
+                  <thead>
+                    <tr>
+                      <th>订单号</th>
+                      <th>客户 / 状态</th>
+                      <th className="num">销售额</th>
+                      <th className="num">采购成本</th>
+                      <th className="num">生产成本</th>
+                      <th className="num">利润</th>
+                      <th className="num">毛利率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedOrders.map((order) => (
+                      <tr
+                        key={order.id}
+                        className="row-clickable"
+                        onClick={() => {
+                          setSelectedPeriod(null);
+                          navigate(`/admin/orders/${order.id}`);
+                        }}
+                      >
+                        <td><span className="mono order-no">{order.orderNo}</span></td>
+                        <td>
+                          <span className="cell-sub">{order.customerName}</span>
+                          <StatusPill status={order.status} label={order.statusLabel} tone={STATUS_TONE[order.status]} />
+                        </td>
+                        <td className="num money">{fmtMoney(order.sales)}</td>
+                        <td className="num money">{fmtMoney(order.purchaseCost)}</td>
+                        <td className="num money">{fmtMoney(order.productionCost)}</td>
+                        <td className={`num money ${order.profitCents < 0 ? 'negative' : ''}`}>{fmtMoney(order.profit)}</td>
+                        <td className="num">{order.margin}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState
+                title="该期间暂无有效订单"
+                description="所选月份没有未撤销、未删除的订单，可切换显示范围查看其他月份。"
+              />
+            )}
+          </>
+        ) : null}
+      </Modal>
     </div>
   );
 }

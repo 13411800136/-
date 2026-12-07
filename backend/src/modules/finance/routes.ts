@@ -39,11 +39,11 @@ function beijingPeriod(iso: string, granularity: 'month' | 'year'): string {
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function recentPeriodKeys(granularity: 'month' | 'year'): string[] {
+function recentPeriodKeys(granularity: 'month' | 'year', monthCount = 12): string[] {
   const [yearPart, monthPart] = businessDate().split('-');
   const year = Number(yearPart ?? '1970');
   const month = Number(monthPart ?? '1');
-  const count = granularity === 'month' ? 12 : 5;
+  const count = granularity === 'month' ? monthCount : 5;
   return Array.from({ length: count }, (_, index) => {
     if (granularity === 'year') return String(year - (count - 1 - index));
     const date = new Date(Date.UTC(year, month - 1 - (count - 1 - index), 1));
@@ -53,7 +53,8 @@ function recentPeriodKeys(granularity: 'month' | 'year'): string[] {
 
 function buildPeriodReport(
   rows: FinanceRow[],
-  granularity: 'month' | 'year'
+  granularity: 'month' | 'year',
+  monthCount = 12
 ): Array<{
   period: string;
   orders: number;
@@ -67,7 +68,7 @@ function buildPeriodReport(
   productionCents: number;
   profitCents: number;
 }> {
-  const keys = recentPeriodKeys(granularity);
+  const keys = recentPeriodKeys(granularity, monthCount);
   const aggregates = new Map<string, PeriodAggregate>(
     keys.map((period) => [period, { period, orders: 0, salesCents: 0, purchaseCents: 0, productionCents: 0 }])
   );
@@ -110,6 +111,8 @@ export async function registerFinanceRoutes(app: FastifyInstance, ctx: AppContex
   const admin = { preHandler: [authenticate, requireAdmin] };
 
   app.get('/finance/summary', admin, async (request, reply) => {
+    const rawMonths = Number((request.query as { months?: string | number }).months ?? 12);
+    const monthCount = Number.isFinite(rawMonths) ? Math.min(36, Math.max(1, Math.trunc(rawMonths))) : 12;
     const rows = db.all<FinanceRow>(
       `SELECT o.id, o.order_no, o.customer_name, o.status, o.cancelled_at, o.due_date, o.created_at,
               oi.quantity,
@@ -158,11 +161,10 @@ export async function registerFinanceRoutes(app: FastifyInstance, ctx: AppContex
         profitCents: profit.profitCents
       },
       periods: {
-        monthly: buildPeriodReport(rows, 'month'),
+        monthly: buildPeriodReport(rows, 'month', monthCount),
         yearly: buildPeriodReport(rows, 'year')
       },
-      periodScopeNote:
-        '月度报表取最近 12 个月、年度报表取最近 5 年；仅统计未归档、未删除、未撤销的有效订单，按创建时间归属北京月份/年份。',
+      periodScopeNote: `月度报表取最近 ${monthCount} 个月、年度报表取最近 5 年；仅统计未归档、未删除、未撤销的有效订单，按创建时间归属北京月份/年份。`,
       orders: rows.map((row) => {
         const breakdown = computeProfit({
           salesCents: row.sales_cents,
