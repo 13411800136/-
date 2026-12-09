@@ -255,20 +255,29 @@ export function Modal({
   closeOnBackdrop?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  // 始终保持最新的 onClose，但不让它进入下面的 effect 依赖：
+  // 父组件每次输入都会生成新的 onClose，若进入依赖会导致弹窗重新聚焦，
+  // 输入框在键入第一个字符后失去焦点。
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
     document.body.classList.add('modal-open');
     const timer = window.setTimeout(() => {
-      const focusable = panelRef.current?.querySelector<HTMLElement>(
-        'input:not([type="hidden"]), select, textarea, button'
+      const field = panelRef.current?.querySelector<HTMLElement>(
+        'textarea, input:not([type="hidden"]), select'
       );
-      focusable?.focus();
+      const fallback = panelRef.current?.querySelector<HTMLElement>('button');
+      (field ?? fallback)?.focus();
     }, 50);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
@@ -276,7 +285,7 @@ export function Modal({
       window.clearTimeout(timer);
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(

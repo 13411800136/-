@@ -100,13 +100,20 @@
 
 .erp-trend-chart {
   position: relative;
+  z-index: 1;
+}
+
+/* 提示框打开时抬高整张图表卡片，避免被右侧相邻卡片盖住 */
+.erp-trend-panel:has(.erp-chart-tooltip-html) {
+  position: relative;
+  z-index: 4;
 }
 
 .erp-chart-tooltip-html {
   position: absolute;
   top: 12px;
   left: clamp(92px, var(--tip-x, 50%), calc(100% - 92px));
-  z-index: 2;
+  z-index: 5;
   width: 184px;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -181,11 +188,11 @@
 @keyframes motion-tooltip-in {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translate(-50%, 3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate(-50%, 0);
   }
 }
 

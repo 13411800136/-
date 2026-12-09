@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.16.1 — 2026-12-09
+
+### 修复：弹窗输入一个字母后失焦、销售趋势提示框被右侧卡片遮挡
+
+- 弹窗输入：`Modal` 的聚焦 effect 依赖了父组件每次渲染都会新建的 `onClose`，输入第一个字符触发父组件重渲染后，effect 清理把焦点还给触发按钮，随后又把焦点移到关闭按钮，导致无法继续输入。改为用 ref 保存最新 `onClose`，effect 只依赖 `open`；并优先聚焦 textarea/input/select。
+- 销售趋势提示框：
+  - 入场动画的 `transform` 覆盖了 `translateX(-50%)`，提示框实际右移了半个宽度；现在 keyframes 同时保留 `translate(-50%, ...)`；
+  - 提示框层级提升到 5，图表卡片在提示框打开时提升到 4，避免被右侧「订单执行情况」卡片盖住；
+  - 实测提示框右边缘与图表容器右边缘对齐，不再溢出卡片。
+- 验证：前端 typecheck / build、E2E **5/5**；截图 `exception-modal-typing-fixed.png`、`sales-trend-tooltip-contain-fixed.png`。
+
 ## v1.16.0 — 2026-12-08
 
 ### 流水报表：颜色图例、月份范围与月度明细
