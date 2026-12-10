@@ -36,6 +36,10 @@ const STAGE_ICONS: Record<string, typeof Check> = {
   COMPLETED: BadgeCheck
 };
 
+function displayStageLabel(label: string): string {
+  return label === '生产' ? '效率验证' : label;
+}
+
 export function StageStepper({ stages }: { stages: Stage[] }) {
   return (
     <div className="stage-stepper">
@@ -50,7 +54,7 @@ export function StageStepper({ stages }: { stages: Stage[] }) {
               {index < stages.length - 1 ? <span className="stage-connector" /> : null}
             </div>
             <div className="stage-copy">
-              <strong>{stage.label}</strong>
+              <strong>{displayStageLabel(stage.label)}</strong>
               <small>
                 {stage.state === 'NOT_APPLICABLE'
                   ? '不适用'

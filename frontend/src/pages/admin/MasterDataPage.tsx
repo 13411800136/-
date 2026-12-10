@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Pencil, Plus, Search, UserPlus } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Search, UserPlus } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
@@ -25,7 +25,7 @@ type Entity = 'customers' | 'suppliers' | 'parts' | 'users' | 'departments';
 type MasterEntity = Exclude<Entity, 'departments'>;
 
 const CATEGORY_LABELS: Record<string, string> = {
-  PRODUCTION: '生产',
+  PRODUCTION: '效率验证',
   LOGISTICS: '物流',
   QC: '品控',
   PACKING: '包装'
@@ -83,6 +83,7 @@ export function MasterDataPage() {
   >(null);
   const [departmentModal, setDepartmentModal] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+  const [resettingUser, setResettingUser] = useState<UserRow | null>(null);
 
   useEffect(() => {
     const nextTab = params.get('tab');
@@ -198,6 +199,7 @@ export function MasterDataPage() {
         <UsersTable
           rows={filter(users.data?.items ?? [])}
           onEdit={(row) => setEditingUser(row)}
+          onReset={(row) => setResettingUser(row)}
           onToggle={(row) => void toggleActive('users', row)}
         />
       )}
@@ -210,6 +212,16 @@ export function MasterDataPage() {
           onDone={() => {
             setModal(null);
             reloadAll();
+          }}
+        />
+      ) : null}
+      {resettingUser ? (
+        <ResetPasswordModal
+          user={resettingUser}
+          onClose={() => setResettingUser(null)}
+          onDone={() => {
+            setResettingUser(null);
+            users.reload();
           }}
         />
       ) : null}
@@ -340,10 +352,12 @@ function PartsTable({ rows, onEdit, onToggle }: { rows: PartRow[]; onEdit: (row:
 function UsersTable({
   rows,
   onEdit,
+  onReset,
   onToggle
 }: {
   rows: UserRow[];
   onEdit: (row: UserRow) => void;
+  onReset: (row: UserRow) => void;
   onToggle: (row: UserRow) => void;
 }) {
   if (rows.length === 0) return <EmptyState title="没有员工账号" description="新增合成员工账号并分配部门与角色。" />;
@@ -378,6 +392,15 @@ function UsersTable({
                 <div className="row-actions">
                   <button type="button" className="icon-button" onClick={() => onEdit(row)} aria-label="编辑员工">
                     <Pencil size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button reset-password-button"
+                    onClick={() => onReset(row)}
+                    aria-label={`重置 ${row.displayName} 的密码`}
+                    title="重置密码（无法查看原密码）"
+                  >
+                    <KeyRound size={15} />
                   </button>
                   <Button size="sm" variant={row.active ? 'ghost' : 'secondary'} onClick={() => onToggle(row)}>
                     {row.active ? '停用并撤销会话' : '启用'}
@@ -765,6 +788,82 @@ function UserEditModal({
         <p className="muted-note">
           已下发给旧部门的任务不会自动转移：请让原部门处理，或用管理员账号在订单详情中代报生产反馈。
         </p>
+      </div>
+    </Modal>
+  );
+}
+
+function ResetPasswordModal({
+  user,
+  onClose,
+  onDone
+}: {
+  user: UserRow;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async () => {
+    setError(null);
+    if (password.length < 8) return setError('新密码至少 8 位');
+    if (password !== confirm) return setError('两次输入的密码不一致');
+    setSubmitting(true);
+    try {
+      await api.patch(`/users/${user.id}`, { password });
+      toast.success('密码已重置', `${user.displayName} 的旧会话已退出，请通过受控渠道告知新密码`);
+      onDone();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`重置密码 · ${user.displayName}`}
+      subtitle={`账号 ${user.username}；系统只保存密码哈希，管理员无法查看原密码`}
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            取消
+          </Button>
+          <Button loading={submitting} onClick={() => void submit()}>
+            确认重置
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        <Alert tone="warning" title="重置后立即生效">
+          该员工的所有登录会话会被撤销，需要用新密码重新登录。请通过受控渠道告知本人，不要写入订单备注或浏览器存储。
+        </Alert>
+        <Field label="新密码" required hint="至少 8 位">
+          <TextInput
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="new-password"
+            autoFocus
+          />
+        </Field>
+        <Field label="确认新密码" required>
+          <TextInput
+            type="password"
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+            autoComplete="new-password"
+          />
+        </Field>
       </div>
     </Modal>
   );

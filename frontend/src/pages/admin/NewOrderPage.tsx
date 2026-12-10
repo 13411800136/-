@@ -98,6 +98,7 @@ export function NewOrderPage() {
     } else if (!form.customerId) {
       next.customerId = '请选择客户，或填写新客户名称';
     }
+    if (form.partId === '__new__' && !form.newPart.trim()) next.newPart = '请填写新配件名称';
     if (!form.productName.trim()) next.productName = '请填写产品名称';
     if (!/^\d+$/.test(form.quantity) || Number(form.quantity) <= 0) next.quantity = '数量必须是正整数';
     if (!/^\d+(\.\d{1,2})?$/.test(form.unitPrice)) next.unitPrice = '单价格式应为最多两位小数';
@@ -282,18 +283,22 @@ export function NewOrderPage() {
                     </option>
                   ))}
                 </Select>
+                {form.partId === '__new__' ? (
+                  <div className="inline-create new-part-inline">
+                    <TextInput
+                      id="newPart"
+                      value={form.newPart}
+                      onChange={(event) => setForm({ ...form, newPart: event.target.value })}
+                      placeholder="输入新配件名称，保存后自动建档"
+                      maxLength={80}
+                      autoFocus
+                    />
+                    <small>编码自动生成；名称会写入本单快照。</small>
+                    {errors.newPart ? <p className="field-error">{errors.newPart}</p> : null}
+                  </div>
+                ) : null}
+                {errors.newPart && form.partId !== '__new__' ? <p className="field-error">{errors.newPart}</p> : null}
               </Field>
-              {form.partId === '__new__' ? (
-                <Field label="新配件名称" htmlFor="newPart" hint="保存后自动建档，编码自动生成">
-                  <TextInput
-                    id="newPart"
-                    value={form.newPart}
-                    onChange={(event) => setForm({ ...form, newPart: event.target.value })}
-                    placeholder="例如：铝合金外壳"
-                    maxLength={80}
-                  />
-                </Field>
-              ) : null}
               <Field label="产品名称" htmlFor="productName" required error={errors.productName}>
                 <TextInput
                   id="productName"

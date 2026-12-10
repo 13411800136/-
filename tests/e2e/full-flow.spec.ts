@@ -70,7 +70,7 @@ test('管理员建单 → 物流到货 → 生产 → 品控 → 包装 → 发�
   await purchaseDialog.locator('select').nth(0).selectOption({ index: 1 });
   await purchaseDialog.locator('select').nth(1).selectOption({ index: 1 });
   await purchaseDialog.locator('input[inputmode="numeric"]').fill('12');
-  await purchaseDialog.getByPlaceholder('2.10').fill('2.10');
+  await purchaseDialog.locator('input[inputmode="decimal"]').fill('2.10');
   await purchaseDialog.getByRole('button', { name: '保存采购单' }).click();
   await closeDialog(page);
   await expect(page.getByText(/PO-\d{8}-\d{4}/).first()).toBeVisible();

@@ -263,7 +263,11 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
       params.push(Number(query.active));
     }
     const rows = db.all<Record<string, unknown>>(
-      `SELECT * FROM parts ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      `SELECT parts.*,
+              (SELECT pi.unit_price_cents FROM purchase_items pi
+                WHERE pi.part_id = parts.id
+                ORDER BY pi.created_at DESC LIMIT 1) AS last_purchase_price_cents
+       FROM parts ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
        ORDER BY active DESC, created_at DESC LIMIT 200`,
       ...params
     );
@@ -275,6 +279,10 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
         spec: row.spec,
         unit: row.unit,
         active: row.active === 1,
+        lastPurchasePriceCents:
+          row.last_purchase_price_cents === null || row.last_purchase_price_cents === undefined
+            ? null
+            : Number(row.last_purchase_price_cents),
         createdAt: row.created_at,
         updatedAt: row.updated_at
       }))

@@ -18,7 +18,7 @@ import type { Role } from '../lib/types';
 const ROLE_LABELS: Record<Role, string> = {
   ADMIN: '管理员',
   LOGISTICS: '物流',
-  PRODUCTION: '生产',
+  PRODUCTION: '效率验证',
   QC: '品控',
   PACKING: '包装'
 };

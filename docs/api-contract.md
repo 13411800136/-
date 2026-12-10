@@ -28,7 +28,7 @@
 | `GET /auth/password-policy` | 鍏紑 | 杩斿洖瀵嗙爜闀垮害涓庡搱甯岀畻娉曡鏄?| 鈥?|
 | `GET /users` | ADMIN | 鍛樺伐璐﹀彿鍒楄〃锛堝彲鎸?`role`/`search`锛?| 鈥?|
 | `POST /users` | ADMIN | 鏂板鍛樺伐璐﹀彿锛堢敤鎴峰悕銆佸鍚嶃€佽鑹层€侀儴闂ㄣ€佸垵濮嬪瘑鐮侊級 | 鈥?|
-| `PATCH /users/:id` | ADMIN | 淇敼濮撳悕/閮ㄩ棬/鍚仠/閲嶇疆瀵嗙爜锛涘仠鐢ㄦ垨鏀瑰瘑鎾ら攢鏃т細璇?| 鈥?|
+| `PATCH /users/:id` | ADMIN | 淇敼濮撳悕/閮ㄩ棬/鍚仠/閲嶇疆瀵嗙爜锛涘仠鐢ㄦ垨鏀瑰瘑鎾ら攢鏃т細璇?| 鈥?；密码只保存哈希，管理员不可查看明文，只能重置 |
 
 ### 2.2 鍩虹鏁版嵁
 
@@ -36,7 +36,7 @@
 | --- | --- | --- |
 | `GET/POST /customers`銆乣PATCH /customers/:id` | ADMIN | 瀹㈡埛锛涚紪鐮佸敮涓€锛涘仠鐢ㄤ笉鍒犻櫎 |
 | `GET/POST /suppliers`銆乣PATCH /suppliers/:id` | ADMIN | 渚涘簲鍟?|
-| `GET/POST /parts`銆乣PATCH /parts/:id` | ADMIN | 閰嶄欢锛堝悕绉般€佽鏍笺€佸崟浣嶏級 |
+| `GET/POST /parts`銆乣PATCH /parts/:id` | ADMIN | 閰嶄欢锛堝悕绉般€佽鏍笺€佸崟浣嶏級 ；列表额外返回 `lastPurchasePriceCents`（最近一次采购价，无历史为 null） |
 | `GET/POST /departments` | ADMIN | 閮ㄩ棬鍒楄〃/鏂板锛堢被鍒?PRODUCTION/LOGISTICS/QC/PACKING锛?|
 
 ### 2.3 璁㈠崟

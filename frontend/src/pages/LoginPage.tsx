@@ -21,12 +21,12 @@ import { Button, Spinner } from '../components/ui';
 const ROLE_META: Record<Role, { label: string; icon: typeof UserRound; hint: string }> = {
   ADMIN: { label: '管理员', icon: Boxes, hint: '订单、采购、成本与库存' },
   LOGISTICS: { label: '物流', icon: Truck, hint: '到货登记与发货' },
-  PRODUCTION: { label: '生产', icon: Factory, hint: '本部门生产任务' },
+  PRODUCTION: { label: '效率验证', icon: Factory, hint: '本部门效率验证任务' },
   QC: { label: '品控', icon: ShieldCheck, hint: '录入检验结果' },
   PACKING: { label: '包装', icon: PackageCheck, hint: '处理已放行包装' }
 };
 
-const FLOW = ['建单', '采购', '到货', '生产', '质检', '包装', '发货'];
+const FLOW = ['建单', '采购', '到货', '效率验证', '质检', '包装', '发货'];
 
 export function LoginPage() {
   const { login } = useAuth();

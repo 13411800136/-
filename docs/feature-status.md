@@ -1,6 +1,6 @@
 # 功能状态表：R01-R27
 
-版本：v1.16.1 / 2026-12-09
+版本：v1.17.0 / 2026-12-10
 状态定义：**已验收**＝当前版本有真实执行证据；**已实现待验收**＝代码完成但未跑对应场景；**部分实现**＝只完成申报切片；**未实现**；**不适用**＝范围表明确允许或明确不启用。未执行不填“通过”。
 
 ## 1. M 必做逐项状态
@@ -32,8 +32,8 @@
 | R23 审计 | M | **已验收** | `common/audit.ts`、`modules/audit/routes.ts` | `order-flow.test.ts`、`notifications-dashboard.test.ts`（脱敏/只读） | 关键写操作 + 失败；管理员检索为 F 切片 |
 | R24 重试与弱网 | M | **已验收** | `frontend/src/lib/api.ts`、`hooks.ts`、各表单 | `network-retry.spec.ts`（结果未知、草稿恢复、同键重试仅一单） | 持久待同步队列 F 未选做；本版本机草稿 |
 | R25 可靠性 | M | **已验收** | `db/database.ts`、`common/idempotency.ts`、各 service | `inventory.test.ts`（两连接并发/同键并发）、`atomicity.test.ts`（中途失败回滚）、`audit-fixes.test.ts`（审计失败回滚、批量删除整批校验）、全部 82 测试 | 事务/约束/幂等/条件更新；测试见报告 |
-| R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-08：`2026-12-08-clean-room-v1.16.0.log`（npm ci / typecheck / 82 测试 / build / 7 迁移 / seed / health 200 / login 200）、`2026-12-08-backup-v1.15.0.txt`、`2026-12-08-restore-v1.15.0.txt`（v1.16.0 未改迁移/数据库，备份恢复沿用 v1.15.0）（integrity ok；订单 6、明细 6、附件 0；恢复实例 health 200 / login 200；附件恢复沿用 `2026-12-07-restore-attachments-v1.13.0.txt`：1 个附件 SHA-256 校验通过、登录后下载 200、PDF 魔数 %PDF-；v1.15.1 为前端补丁，未改迁移/数据库，环境证据沿用 v1.15.0） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
-| R27 AI 与文档 | M | **已验收（本次修复版重新核对）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests | 文档索引、追溯表、测试报告、AI 说明；README/交付说明/功能状态已对齐 v1.16.1 | 与当前 v1.13.2 一致；未实现项如实标注 |
+| R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-08：`2026-12-10-clean-room-v1.17.0.log`（npm ci / typecheck / 82 测试 / build / 7 迁移 / seed / health 200 / login 200）、`2026-12-08-backup-v1.15.0.txt`、`2026-12-08-restore-v1.15.0.txt`（v1.17.0 未改迁移/数据库，备份恢复沿用 v1.15.0）（integrity ok；订单 6、明细 6、附件 0；恢复实例 health 200 / login 200；附件恢复沿用 `2026-12-07-restore-attachments-v1.13.0.txt`：1 个附件 SHA-256 校验通过、登录后下载 200、PDF 魔数 %PDF-；v1.15.1 为前端补丁，未改迁移/数据库，环境证据沿用 v1.15.0） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
+| R27 AI 与文档 | M | **已验收（本次修复版重新核对）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests | 文档索引、追溯表、测试报告、AI 说明；README/交付说明/功能状态已对齐 v1.17.0 | 与当前 v1.13.2 一致；未实现项如实标注 |
 
 ## 1.14 v1.14.0 用户追加增强（非原 M）
 
@@ -49,6 +49,7 @@
 | 暗色控件风格一致性 | **已验收** | `styles/theme-consistency.css` | 筛选框、次级按钮、页签、分页、查看已归档等跟随当前风格；玻璃/线框/蓝天暗色截图；E2E 5/5 |
 | 流水报表范围与月份明细 | **已验收** | `pages/admin/FinancePage.tsx`、`modules/finance/routes.ts` | 月度近 3/6/12/24 月可选；点击月份打开明细弹窗；后端 `months` 查询；`order-flow.test.ts` 6 个月/封顶 36 断言 |
 | 弹窗输入焦点与图表提示框遮挡修复 | **已验收** | `components/ui.tsx`、`styles/motion.css` | 弹窗连续输入 `second` 焦点保持；销售趋势提示框右边缘=图表右边缘，不再侵入右侧卡片；截图 `exception-modal-typing-fixed.png`、`sales-trend-tooltip-contain-fixed.png` |
+| v1.17 建单/采购/效率验证/密码/代报/附件 | **已验收** | `NewOrderPage.tsx`、`OrderActionModals.tsx`、`master/routes.ts`、`MasterDataPage.tsx`、`theme-consistency.css` | 新配件字段内输入并聚焦；采购默认最近价；效率验证标签；密码重置（不可查看明文）；代报红色；附件同色；typecheck/build/E2E 5/5 |
 
 ## 1.9 v1.9.0 用户追加增强（非原 M）
 

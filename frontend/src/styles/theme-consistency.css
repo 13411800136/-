@@ -158,3 +158,29 @@ html[data-theme='dark'] .pagination button.is-current {
   background: var(--primary);
   color: var(--paper);
 }
+
+/* ---------- 管理员代报：红色文字，提示谨慎执行 ---------- */
+
+.admin-proxy-action {
+  border-color: var(--error-border) !important;
+  background: var(--error-bg) !important;
+  color: var(--error) !important;
+}
+
+.admin-proxy-action:hover:not(:disabled) {
+  border-color: var(--error) !important;
+  background: color-mix(in srgb, var(--error) 12%, var(--card)) !important;
+  color: var(--error) !important;
+}
+
+/* ---------- 订单附件：内外统一使用当前主题卡片色 ---------- */
+
+html[data-style][data-theme] .attachment-panel {
+  border-color: var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+html[data-style][data-theme] .attachment-empty {
+  background: var(--card);
+}

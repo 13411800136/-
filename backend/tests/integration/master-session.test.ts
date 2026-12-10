@@ -106,6 +106,17 @@ test('员工账号：创建、部门匹配、停用后旧会话与登录均失�
   assert.equal(me.statusCode, 200);
   assert.equal(me.json().data.user.role, 'PRODUCTION');
 
+  const reset = await call(env.app, admin, 'PATCH', `/users/${userId}`, { password: 'Reset@2026' });
+  assert.equal(reset.statusCode, 200, reset.body);
+  const resetOldSession = await call(env.app, employeeCookie, 'GET', '/auth/me');
+  assert.equal(resetOldSession.statusCode, 401);
+  const oldPasswordLogin = await call(env.app, null, 'POST', '/auth/login', {
+    username: 'prod_t01',
+    password: 'Temp@2026'
+  });
+  assert.equal(oldPasswordLogin.statusCode, 401);
+  employeeCookie = await login(env.app, 'prod_t01', 'Reset@2026');
+
   const duplicate = await call(env.app, admin, 'POST', '/users', {
     username: 'PROD_T01',
     displayName: '重复账号',

@@ -89,9 +89,16 @@ export function OrderDetailPage() {
     async () => {
       const [suppliers, parts, departments, users] = await Promise.all([
         api.get<{ items: SupplierOption[] }>('/suppliers?active=1'),
-        api.get<{ items: Array<{ id: string; code: string; name: string; spec: string; active: boolean }> }>(
-          '/parts?active=1'
-        ),
+        api.get<{
+          items: Array<{
+            id: string;
+            code: string;
+            name: string;
+            spec: string;
+            active: boolean;
+            lastPurchasePriceCents: number | null;
+          }>;
+        }>('/parts?active=1'),
         api.get<{ items: DepartmentOption[] }>('/departments'),
         api.get<{ items: EmployeeOption[] }>('/users?role=PRODUCTION')
       ]);
@@ -102,7 +109,8 @@ export function OrderDetailPage() {
           code: part.code,
           name: part.name,
           spec: part.spec,
-          active: part.active
+          active: part.active,
+          lastPurchasePriceCents: part.lastPurchasePriceCents ?? null
         })),
         departments: departments.items,
         employees: users.items
@@ -469,6 +477,7 @@ export function OrderDetailPage() {
                         <Button
                           size="sm"
                           variant="secondary"
+                          className="admin-proxy-action"
                           onClick={() =>
                             setModal({
                               type: 'productionFeedback',

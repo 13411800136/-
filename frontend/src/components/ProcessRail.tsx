@@ -20,7 +20,7 @@ const STAGES: ProcessStage[] = [
   { key: 'create', no: '01', label: '建单', adminTo: '/admin/orders/new', roles: ['ADMIN'] },
   { key: 'purchase', no: '02', label: '采购', adminTo: '/admin/orders?status=PURCHASING', status: 'PURCHASING', roles: ['ADMIN'] },
   { key: 'arrival', no: '03', label: '到货', adminTo: '/admin/orders?status=PURCHASING', roleTo: '/tablet/logistics', status: 'PURCHASING', roles: ['ADMIN', 'LOGISTICS'] },
-  { key: 'production', no: '04', label: '生产', adminTo: '/admin/orders?status=IN_PRODUCTION', roleTo: '/tablet/production', status: 'IN_PRODUCTION', roles: ['ADMIN', 'PRODUCTION'] },
+  { key: 'production', no: '04', label: '效率验证', adminTo: '/admin/orders?status=IN_PRODUCTION', roleTo: '/tablet/production', status: 'IN_PRODUCTION', roles: ['ADMIN', 'PRODUCTION'] },
   { key: 'qc', no: '05', label: '质检', adminTo: '/admin/orders?status=PENDING_QC', roleTo: '/tablet/qc', status: 'PENDING_QC', roles: ['ADMIN', 'QC'] },
   { key: 'packing', no: '06', label: '包装', adminTo: '/admin/orders?status=PACKING', roleTo: '/tablet/packing', status: 'PACKING', roles: ['ADMIN', 'PACKING'] },
   { key: 'shipping', no: '07', label: '发货', adminTo: '/admin/orders?status=SHIPPING', roleTo: '/tablet/logistics', status: 'SHIPPING', roles: ['ADMIN', 'LOGISTICS'] }
@@ -29,7 +29,7 @@ const STAGES: ProcessStage[] = [
 const ROLE_LABELS: Record<Role, string> = {
   ADMIN: '管理员',
   LOGISTICS: '物流',
-  PRODUCTION: '生产',
+  PRODUCTION: '效率验证',
   QC: '品控',
   PACKING: '包装'
 };

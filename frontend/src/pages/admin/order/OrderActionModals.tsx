@@ -28,6 +28,7 @@ export interface PartOption {
   name: string;
   spec: string;
   active: boolean;
+  lastPurchasePriceCents: number | null;
 }
 
 export interface DepartmentOption {
@@ -100,13 +101,18 @@ export function PurchaseModal({
   onDone: () => void;
 }) {
   const { key } = useIntentKey('purchase-');
+  const initialPart = parts.find((part) => part.active);
+  const defaultPartPrice = (part?: PartOption) =>
+    part?.lastPurchasePriceCents === null || part?.lastPurchasePriceCents === undefined
+      ? ''
+      : (part.lastPurchasePriceCents / 100).toFixed(2);
   const [supplierId, setSupplierId] = useState(suppliers.find((supplier) => supplier.active)?.id ?? '');
   const [supplierName, setSupplierName] = useState('');
-  const [partId, setPartId] = useState(parts.find((part) => part.active)?.partId ?? '');
+  const [partId, setPartId] = useState(initialPart?.partId ?? '');
   const [partName, setPartName] = useState('');
   const [partSpec, setPartSpec] = useState('');
   const [quantity, setQuantity] = useState(String(item.quantity));
-  const [unitPrice, setUnitPrice] = useState('');
+  const [unitPrice, setUnitPrice] = useState(defaultPartPrice(initialPart));
   const [fieldError, setFieldError] = useState<string | null>(null);
   const action = useActionState(onDone);
   const total = useMemo(() => {
@@ -116,11 +122,14 @@ export function PurchaseModal({
   }, [quantity, unitPrice]);
 
   const submit = async () => {
+    const selectedPart = parts.find((part) => part.partId === partId);
+    const effectivePrice = unitPrice.trim() || defaultPartPrice(selectedPart) || '0.00';
     if (!(await confirmWorkflow({ title: '确认执行该流程操作？', message: '该操作会推进订单状态并写入时间线与审计记录，提交后不能直接撤销。' }))) return;
     if (!supplierId && !supplierName.trim()) return setFieldError('请选择供应商，或填写新供应商名称');
     if (!partId && !partName.trim()) return setFieldError('请选择采购配件，或填写新采购配件名称');
     if (!/^\d+$/.test(quantity) || Number(quantity) <= 0) return setFieldError('采购数量必须是正整数');
-    if (!/^\d+(\.\d{1,2})?$/.test(unitPrice)) return setFieldError('采购单价格式不合法');
+    if (!/^\d+(\.\d{1,2})?$/.test(effectivePrice)) return setFieldError('采购单价格式不合法');
+    setUnitPrice(effectivePrice);
     void action.run(
       () =>
         api.post(
@@ -134,7 +143,7 @@ export function PurchaseModal({
                 ? { partId }
                 : { partName: partName.trim(), spec: partSpec.trim() }),
               quantity: Number(quantity),
-              unitPrice
+              unitPrice: effectivePrice
             }
           },
           key
@@ -192,7 +201,14 @@ export function PurchaseModal({
             ) : null}
           </Field>
           <Field label="采购配件" required>
-            <Select value={partId} onChange={(event) => setPartId(event.target.value)}>
+            <Select
+              value={partId}
+              onChange={(event) => {
+                const nextPartId = event.target.value;
+                setPartId(nextPartId);
+                setUnitPrice(defaultPartPrice(parts.find((part) => part.partId === nextPartId)));
+              }}
+            >
               <option value="">请选择配件</option>
               {parts
                 .filter((part) => part.active)
@@ -225,8 +241,8 @@ export function PurchaseModal({
           <Field label="采购数量" required hint={`订单应交 ${item.quantity} 件；采购量按本单物料计划填写`}>
             <TextInput value={quantity} inputMode="numeric" onChange={(event) => setQuantity(event.target.value)} />
           </Field>
-          <Field label="采购单价（元）" required hint="创建时快照，不随基础报价变化">
-            <TextInput value={unitPrice} inputMode="decimal" onChange={(event) => setUnitPrice(event.target.value)} placeholder="2.10" />
+          <Field label="采购单价（元）" hint="未填写时默认取该配件最近采购价；无历史价按 0.00 计；创建后快照不再变化">
+            <TextInput value={unitPrice} inputMode="decimal" onChange={(event) => setUnitPrice(event.target.value)} placeholder="留空使用默认价" />
           </Field>
         </div>
         <div className="quote-inline">
@@ -874,7 +890,7 @@ export function ProductionFeedbackModal({
           <Button variant="ghost" onClick={onClose}>
             取消
           </Button>
-          <Button loading={action.submitting} onClick={() => void submit()}>
+          <Button loading={action.submitting} className="admin-proxy-action" onClick={() => void submit()}>
             确认登记
           </Button>
         </>
