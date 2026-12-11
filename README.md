@@ -243,6 +243,14 @@ npm run dev
 - 版本与依赖：根 `package-lock.json`；Node 版本记录在 README
 - 源码包与数据备份分开：备份目录不进入源码包；恢复验证见第 9 节
 
+### 提交压缩包
+
+- 提交包：`factory-system-v1.18.0.zip`，位于上级 `考核文件/` 目录；
+- 不包含 `node_modules/`、`data/`、`backups/`、`.git/`、测试运行产物与本机日志；
+- 解压后执行 `npm ci` → `npm run build` → `npm run migrate` → `npm run seed` → `npm start`；
+- F 拓展项清单见 [docs/f-extension-summary.md](docs/f-extension-summary.md)，提交时按“M 全验收 + F 切片 + 用户追加”三层口径说明。
+
+
 ## 9. 备份、恢复与回退
 
 ### 备份
