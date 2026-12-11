@@ -21,8 +21,8 @@ export const STYLE_PRESETS: StylePreset[] = [
   {
     id: 'line',
     label: '工位线框',
-    note: '旧版线框 / 硬边 / 琥珀信号色',
-    swatches: ['#ece7da', '#dd9f22', '#fffdf6', '#111614']
+    note: '深墨绿侧栏 / 纸感网格 / 安全橙',
+    swatches: ['#13211c', '#d95f2b', '#f2eee5', '#fffdf8']
   },
   {
     id: 'glass',

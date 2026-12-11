@@ -1,6 +1,6 @@
 # 文档索引
 
-版本：v1.17.0 / 2026-12-08
+版本：v1.18.0 / 2026-12-08
 本目录与仓库根文档共同构成当前版本的设计合同。历史/失效内容不得混入当前入口；如后续替代，在此标注“已替代”。
 
 | 文档 | 回答什么问题 | 状态 |
@@ -17,6 +17,7 @@
 | [state-and-quantity.md](state-and-quantity.md) | 状态迁移、数量公式、动作守卫、金额/日期语义 | 当前 |
 | [permissions.md](permissions.md) | 角色/对象/字段/文件权限与测试证据 | 当前 |
 | [feature-status.md](feature-status.md) | R01-R27 的 M/F 状态、实现位置、证据、限制 | 当前 |
+| [f-extension-summary.md](f-extension-summary.md) | 已选做 F 切片、边界、未选做项与提交口径 | 当前 |
 | [operations.md](operations.md) | 配置、健康、日志、迁移、备份恢复、回退、排错 | 当前 |
 | [traceability.csv](traceability.csv) | 需求→实现→接口→表→测试→结果 | 当前 |
 | [ai-collaboration.md](ai-collaboration.md) | AI 输入、判断、修改、失败与复测，本人贡献 | 当前 |
@@ -27,7 +28,7 @@
 | [../tasks/todo.md](../tasks/todo.md) | 可执行任务、验收标准、实际结果 | 当前 |
 | [../tasks/progress.md](../tasks/progress.md) | 当前摘要、阻塞、下一步 | 当前 |
 | [../tests/README.md](../tests/README.md) | 测试入口、隔离、证据、未执行项 | 当前 |
-| [../tests/reports/2026-12-08-v1.17.0.md](../tests/reports/2026-12-08-v1.17.0.md) | 当前版本（v1.17.0）动效规范与销售趋势平滑跟踪记录 | 当前 |
+| [../tests/reports/2026-12-08-v1.18.0.md](../tests/reports/2026-12-08-v1.18.0.md) | 当前版本（v1.18.0）动效规范与销售趋势平滑跟踪记录 | 当前 |
 | [../tests/reports/2026-12-07-v1.13.1.md](../tests/reports/2026-12-07-v1.13.1.md) | v1.13.1 账号菜单入口验证 | 历史 |
 | [../tests/reports/2026-12-01-v1.9.0.md](../tests/reports/2026-12-01-v1.9.0.md) | 历史修复版收口记录，不代表当前版本 | 历史 |
 | [../tests/reports/2026-11-03-acceptance.md](../tests/reports/2026-11-03-acceptance.md) | 历史 v1.3.0 的 A01-A35 对照，不代表当前版本 | 历史 |

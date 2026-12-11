@@ -11,6 +11,7 @@ import './styles/finish-fixes.css';
 import './styles/theme-system.css';
 import './styles/motion.css';
 import './styles/theme-consistency.css';
+import './styles/legacy-line.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
