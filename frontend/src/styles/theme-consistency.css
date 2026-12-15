@@ -103,8 +103,7 @@ html[data-theme='dark'] .filter-search,
 html[data-theme='dark'] .global-search-input,
 html[data-theme='dark'] .chat-search,
 html[data-theme='dark'] .chat-composer-box,
-html[data-theme='dark'] .archive-input-row,
-html[data-theme='dark'] .login-input-wrap {
+html[data-theme='dark'] .archive-input-row {
   border-color: var(--line-strong);
   background: var(--card-2);
   color: var(--text);

@@ -1,0 +1,522 @@
+/* ============================================================
+   UI 增强 - P0/P1 优先级改进
+   统一表单、按钮、表格和响应式
+   ============================================================ */
+
+/* ---------------- P0.1: 表单输入框统一 ---------------- */
+
+/* 确保所有输入框高度一致(44-48px) */
+.input {
+  min-height: 46px;
+  padding: 11px 13px;
+  font-size: 13.5px;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(31, 111, 92, 0.1);
+}
+
+/* 增强焦点可见性 */
+.input:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* Select下拉框对齐 */
+.select {
+  min-height: 46px;
+  padding: 11px 32px 11px 13px;
+}
+
+/* Textarea也保持一致的内边距 */
+.textarea {
+  min-height: 92px;
+  padding: 11px 13px;
+  line-height: 1.6;
+}
+
+/* Input带图标时的对齐 */
+.input-with-icon {
+  position: relative;
+}
+
+.input-with-icon .input {
+  padding-left: 40px;
+}
+
+.input-with-icon > svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--faint);
+  pointer-events: none;
+}
+
+/* ---------------- P0.2: 按钮层级增强 ---------------- */
+
+/* 主要按钮 - 更明显的视觉层级 */
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(217, 95, 43, 0.25);
+  font-weight: 650;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+  box-shadow: 0 4px 12px rgba(217, 95, 43, 0.3);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 1px 4px rgba(217, 95, 43, 0.2);
+}
+
+/* 次要按钮 - 更清晰的边界 */
+.btn-secondary {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line-strong);
+  font-weight: 600;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--ink-3);
+  background: var(--card);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(20, 33, 29, 0.08);
+}
+
+/* Ghost按钮 - 更柔和的交互 */
+.btn-ghost {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: rgba(20, 33, 29, 0.06);
+  color: var(--ink);
+}
+
+/* 危险按钮 - 更强烈的警示 */
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+  border-color: var(--danger);
+  box-shadow: 0 2px 8px rgba(168, 58, 46, 0.2);
+  font-weight: 650;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #8e3026;
+  border-color: #8e3026;
+  box-shadow: 0 4px 12px rgba(168, 58, 46, 0.25);
+  transform: translateY(-1px);
+}
+
+/* 确保禁用状态清晰 */
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* ---------------- P0.3: 颜色对比度增强 ---------------- */
+
+/* 状态标签增强 */
+.status-pill {
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  padding: 5px 10px;
+  border-width: 1.5px;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+}
+
+/* 确保每个状态色对比度符合WCAG AA */
+.tone-slate {
+  background: var(--slate-soft);
+  color: #4a5550;
+}
+
+.tone-teal {
+  background: var(--teal-soft);
+  color: #165043;
+}
+
+.tone-violet {
+  background: var(--violet-soft);
+  color: #4f4273;
+}
+
+.tone-blue {
+  background: var(--blue-soft);
+  color: #1f4a60;
+}
+
+.tone-danger {
+  background: var(--danger-soft);
+  color: #7a2820;
+}
+
+.tone-green {
+  background: var(--green-soft);
+  color: #1f5235;
+}
+
+/* ---------------- P1.1: 表格行高与间距优化 ---------------- */
+
+/* 增加表格行高提升可读性 */
+.data-table th {
+  padding: 13px 14px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.data-table td {
+  padding: 15px 14px;
+  line-height: 1.5;
+}
+
+/* 表格hover状态更明显 */
+.row-clickable:hover {
+  background: rgba(31, 111, 92, 0.04);
+  transition: background 0.15s ease;
+}
+
+.row-clickable:hover .row-arrow {
+  color: var(--teal);
+  transform: translateX(3px);
+}
+
+/* 表格内状态标签对齐 */
+.data-table .status-pill {
+  vertical-align: middle;
+}
+
+/* 表格内金额数字更清晰 */
+.data-table .money {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ---------------- P1.2: 空状态与错误状态改进 ---------------- */
+
+/* 空状态更友好 */
+.empty-state {
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 20px;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--muted);
+}
+
+.empty-state h3 {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.empty-state p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 400px;
+  margin: 0 auto 24px;
+}
+
+.empty-action {
+  margin-top: 20px;
+}
+
+/* 错误状态更清晰 */
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.error-state h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.error-state p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 420px;
+}
+
+/* ---------------- P0.4: 移动端响应式增强 ---------------- */
+
+/* 确保卡片在窄屏下合理间距 */
+@media (max-width: 768px) {
+  .card {
+    padding: 20px 16px;
+    border-radius: 8px;
+  }
+
+  /* 表单字段在移动端占满宽度 */
+  .field {
+    width: 100%;
+  }
+
+  /* 按钮在移动端更大以便触摸 */
+  .btn-sm {
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .btn-md {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14px;
+  }
+
+  .btn-lg {
+    min-height: 50px;
+    padding: 13px 22px;
+    font-size: 15px;
+  }
+
+  /* 表格在移动端可滚动 */
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 模态框在移动端全高 */
+  .modal-panel {
+    max-height: 92vh;
+    margin: 4vh 16px;
+  }
+
+  .modal-body {
+    max-height: calc(92vh - 180px);
+    overflow-y: auto;
+  }
+}
+
+/* 窄屏(390px)特殊处理 */
+@media (max-width: 480px) {
+  /* 页面内边距减小 */
+  .page-container {
+    padding: 16px 12px;
+  }
+
+  /* 卡片间距减小 */
+  .stack-lg {
+    gap: 16px;
+  }
+
+  /* 按钮文字可换行避免截断 */
+  .btn {
+    white-space: normal;
+    text-align: center;
+  }
+
+  /* 表格横向滚动提示 */
+  .table-wrap::after {
+    content: "→ 左右滑动查看更多";
+    position: sticky;
+    left: 0;
+    display: block;
+    padding: 8px 12px;
+    background: var(--paper-2);
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+    border-top: 1px solid var(--line);
+  }
+
+  .table-wrap::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .table-wrap::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 2px;
+  }
+}
+
+/* 平板横屏(1024px)优化 */
+@media (min-width: 769px) and (max-width: 1024px) {
+  /* 侧边栏可能需要收起,但保留导航功能 */
+  .sidebar {
+    width: 200px;
+  }
+
+  /* 内容区域适应窄侧边栏 */
+  .main-content {
+    margin-left: 200px;
+  }
+}
+
+/* ---------------- P1.3: 加载状态优化 ---------------- */
+
+/* 骨架屏与实际内容结构一致 */
+.loading-state {
+  padding: 20px 0;
+}
+
+.skeleton-line {
+  height: 18px;
+  margin-bottom: 14px;
+  background: linear-gradient(
+    90deg,
+    var(--paper-2) 0%,
+    var(--card) 50%,
+    var(--paper-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  border-radius: 4px;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.loading-compact .skeleton-line {
+  height: 14px;
+  margin-bottom: 10px;
+}
+
+/* 行内加载器对齐 */
+.inline-spinner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------------- 通用间距改进 ---------------- */
+
+/* 确保卡片间距一致 */
+.stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.stack-md {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 确保页面容器有合理边距 */
+.page-container {
+  padding: 28px 32px;
+  max-width: 1600px;
+}
+
+/* ---------------- 辅助功能(A11y)增强 ---------------- */
+
+/* 确保焦点可见 */
+*:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* 跳过链接(键盘导航) */
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  padding: 8px 16px;
+  background: var(--ink);
+  color: #fff;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  top: 0;
+}
+
+/* 屏幕阅读器专用文本 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ---------------- 打印样式 ---------------- */
+
+@media print {
+  .btn,
+  .sidebar,
+  .topbar,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .page-container {
+    padding: 0;
+  }
+
+  .card {
+    border: 1px solid #000;
+    break-inside: avoid;
+  }
+
+  .data-table {
+    min-width: 100%;
+  }
+}

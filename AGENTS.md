@@ -56,6 +56,8 @@
 | 前端类型 | `frontend` | `npm run typecheck` | 只读 | 本文件/CI 输出 |
 | 单元 + 集成 | `backend` | `npm run test` | 每个测试独立临时 DB；会写临时目录 | `tests/reports/2026-12-11-v1.18.0.md` |
 | 构建 | 根目录 | `npm run build` | 写 `dist/` | 构建日志/README |
+| 构建后重启 | 根目录 | `npm run restart`（或双击 `重启厂序.bat`） | 停止并重启本机服务；只匹配 `backend/dist/server.js` | `data/logs/server.out.log` |
+| 监听重启 | 根目录 | `npm run start:watch` | 占用端口；监听 `backend/dist` | 终端输出 |
 | 浏览器闭环 | 根目录 | `npm run test:e2e` | 自动起独立临时库（8788），不写 `data/factory.db`；需要 Edge 与已构建 dist | `tests/evidence/e2e/`、`tests/reports/` |
 | 备份 | 根目录 | `node scripts/backup.mjs` | 读源库、写 `backups/` | `tests/reports/` |
 | 恢复 | 根目录 | `node scripts/restore.mjs --backup <dir> --to <new>` | 只写新隔离目录 | `tests/reports/` |

@@ -1,6 +1,6 @@
 # 状态、数量与金额口径
 
-版本：v1.9.0 / 2026-12-01
+适用实现基线：v1.18.0 / 2026-12-14（本轮核对现行状态与数量口径；历史变更记录见 CHANGELOG）
 关联：[PRD](../PRD-factory.md) · [API 合同](api-contract.md) · [数据字典](data-dictionary.md)
 
 ## 1. 订单主状态

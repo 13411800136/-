@@ -1,16 +1,16 @@
 # GitHub 上传准备
 
-本文只记录上传前的检查和命令；**没有远程地址时不会自动推送**。当前项目版本为 `v1.9.0`，默认分支 `master`，上传时可改为 `main`。若未实际推送 v1.9.0，请只交付 `factory-system-v1.9.0.zip`，不要引用旧提交号。
+本文只记录上传前的检查和命令；**不会自动推送**。当前交付基线为 `v1.18.0`（2026-12-15 交付收口，见 `CHANGELOG.md` 顶部）。最终交付目录：`C:\Users\33562\Desktop\personalproduct\三轮考核文件最终\最终`。默认分支以 `git branch --show-current` 的实际输出为准；历史 `factory-system-v1.9.0.zip` 不代表当前版。
 
 ## 1. 上传前必须确认
 
 | 检查 | 命令/位置 | 期望 |
 | --- | --- | --- |
 | 工作区干净 | `git status --short` | 没有未提交文件 |
-| 提交与标签 | `git log -1 --oneline`、`git tag --list` | 有 `v1.9.0` 标签或说明只交付 zip |
+| 提交与标签 | `git log -1 --oneline`、`git tag --list` | 记录实际 commit；需要打标签时再创建 `v1.18.0`，不得把历史标签当当前基线 |
 | 无运行数据 | `git ls-files` | 不出现 `data/`、`backups/`、`uploads/`、`node_modules/`、`dist/` |
 | 无真实秘密 | 仓库搜索 `AUTH_PEPPER`、`auth-secret`、`C:\\Users` | 只有占位值或代码里的变量名 |
-| 测试 | `npm run typecheck && npm run test && npm run build` | 类型通过、69/69、构建成功 |
+| 测试 | `npm run typecheck && npm run test && npm run build` | 重新执行并记录；交付收口记录为后端 82/82、E2E 5/5 |
 | 演示数据 | `.env.example`、`backend/src/db/seed.ts` | 只有合成账号；密码仅用于本机演示 |
 | 许可 | 仓库根目录 | 尚未添加 `LICENSE`；公开前由作者决定许可证 |
 
@@ -32,7 +32,7 @@ git log -1 --oneline
 git tag --list
 
 # 2) 打版本标签（如果还没有）
-git tag -a v1.9.0 -m "厂序 FactoryFlow v1.9.0"
+git tag -a v1.18.0 -m "厂序 FactoryFlow v1.18.0"
 
 # 3) 关联远程；把 <你的账号>/<仓库名> 换成实际值
 git remote add origin https://github.com/<你的账号>/<仓库名>.git
@@ -42,7 +42,7 @@ git branch -M main
 
 # 5) 首次推送分支和标签
 git push -u origin main
-git push origin v1.9.0
+git push origin v1.18.0
 ```
 
 如果远程已经存在且是空仓库，`git push -u origin main` 即可；如果远程有历史，先 `git fetch origin`、比较差异，不要直接强推。
@@ -74,7 +74,16 @@ npm start
 - 第三方依赖的许可证见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 - 不要在 Issue、Actions 日志或提交里写真实密码、令牌、数据库地址；`.env.example` 只放占位值。
 
-## 5. 本次实际结果（2026-11-14）
+## 5. 交付收口记录（2026-12-15）
+
+- 交付目录：`C:\Users\33562\Desktop\personalproduct\三轮考核文件最终\最终`（源码 + 文档 + 测试证据；不含 `node_modules/`、`data/`、`backups/`、`test-results/`、构建产物与旧压缩包）。
+- 本轮改动：登录页改为左右分栏并重做视觉效果与动效；修复玻璃浅色主题下标题被覆盖成深色；清理约 12 kB 失效登录样式；新增一键重启脚本与监听模式。
+- 详细变更见 `CHANGELOG.md` 顶部「交付收口 — 2026-12-15」；登录页说明见 `docs/login-redesign.md`。
+- 验证：前端 typecheck / build 通过；后端 **82/82**；E2E **5/5**；四套主题 × 明暗与 11 档宽度无横向溢出。
+- 推送前仍需：`git status --short` 确认工作区、`git log -1 --oneline` 记录真实提交号、按第 1 节核对无运行数据与秘密。
+- 尚未执行的操作（需本人确认后执行）：`git commit`、`git tag v1.18.0`、`git push`。本文不代替这些操作。
+
+## 6. 历史实际结果（2026-11-14）
 
 - 仓库：<https://github.com/13411800136/->
 - 远程仓库原本只有占位 README（`5af57be`）；已合并两边历史并保留项目说明。

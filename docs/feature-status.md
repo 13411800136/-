@@ -33,7 +33,7 @@
 | R24 重试与弱网 | M | **已验收** | `frontend/src/lib/api.ts`、`hooks.ts`、各表单 | `network-retry.spec.ts`（结果未知、草稿恢复、同键重试仅一单） | 持久待同步队列 F 未选做；本版本机草稿 |
 | R25 可靠性 | M | **已验收** | `db/database.ts`、`common/idempotency.ts`、各 service | `inventory.test.ts`（两连接并发/同键并发）、`atomicity.test.ts`（中途失败回滚）、`audit-fixes.test.ts`（审计失败回滚、批量删除整批校验）、全部 82 测试 | 事务/约束/幂等/条件更新；测试见报告 |
 | R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-08：`2026-12-10-clean-room-v1.17.0.log`（npm ci / typecheck / 82 测试 / build / 7 迁移 / seed / health 200 / login 200）、`2026-12-08-backup-v1.15.0.txt`、`2026-12-08-restore-v1.15.0.txt`（v1.17.0 未改迁移/数据库，备份恢复沿用 v1.15.0；v1.18.0 仅样式层变化，环境证据沿用 v1.17.0）（integrity ok；订单 6、明细 6、附件 0；恢复实例 health 200 / login 200；附件恢复沿用 `2026-12-07-restore-attachments-v1.13.0.txt`：1 个附件 SHA-256 校验通过、登录后下载 200、PDF 魔数 %PDF-；v1.15.1 为前端补丁，未改迁移/数据库，环境证据沿用 v1.15.0） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
-| R27 AI 与文档 | M | **已验收（本次修复版重新核对）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests | 文档索引、追溯表、测试报告、AI 说明；README/交付说明/功能状态已对齐 v1.18.0 | 与当前 v1.13.2 一致；未实现项如实标注 |
+| R27 AI 与文档 | M | **部分实现（文档修订完成；交付包复核待完成）** | PRD/README/AGENTS/CONSTRAINTS/docs/tasks/tests/交付说明 | 文档索引、追溯表、测试报告、AI 说明；API 合同及交付说明修订为 UTF-8 并对齐 v1.18.0 | 本轮修正历史版本标记与乱码；源码包净化与提交基线需交付时复核，不把历史环境验证称作 v1.18.0 重跑 |
 
 ## 1.14 v1.14.0 用户追加增强（非原 M）
 

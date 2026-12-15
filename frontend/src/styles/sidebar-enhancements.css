@@ -1,0 +1,253 @@
+/* ============================================================
+   侧边栏优化 - P2 改进
+   增强导航间距、激活状态和移动端交互
+   ============================================================ */
+
+/* 增加导航项间距 */
+.main-nav {
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.nav-item {
+  padding: 11px 14px;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 550;
+  transition: all 0.18s ease;
+}
+
+/* 激活态只加强字重与左侧标记，文字颜色交给各主题的侧栏配色，
+   避免浅色侧栏上出现浅色文字 */
+.nav-item-active {
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 增强hover反馈；不覆盖文字颜色 */
+.nav-item:hover {
+  transform: translateX(2px);
+}
+
+.nav-item:active {
+  transform: translateX(1px);
+}
+
+/* 图标与文字对齐优化 */
+.nav-item > svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+/* 徽章样式增强 */
+.nav-badge {
+  min-width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 650;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* 侧边栏上下文信息优化 */
+.sidebar-context {
+  margin: 0 8px 20px;
+  padding: 12px 14px;
+  gap: 4px;
+}
+
+.context-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.context-value {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+/* 侧边栏底部用户信息 */
+.sidebar-user {
+  margin-top: auto;
+  padding: 12px 10px;
+  border-top: 1px solid rgba(244, 239, 227, 0.08);
+}
+
+.sidebar-user:hover {
+  background: rgba(244, 239, 227, 0.05);
+  border-radius: 6px;
+}
+
+/* 侧边栏品牌区域 */
+.brand {
+  padding: 4px 8px 22px;
+}
+
+.brand-copy strong {
+  font-size: 19px;
+  letter-spacing: 0.1em;
+}
+
+/* ---------------- 移动端侧边栏 ---------------- */
+
+@media (max-width: 1024px) {
+  /* 侧边栏默认隐藏 */
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  /* 侧边栏打开状态 */
+  .sidebar.is-open {
+    transform: translateX(0);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.3);
+  }
+
+  /* 显示关闭按钮 */
+  .sidebar-close {
+    display: flex;
+  }
+
+  /* 遮罩层 */
+  .sidebar-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: rgba(20, 33, 29, 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  .sidebar-scrim.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 主内容区域不需要margin */
+  .main-content {
+    margin-left: 0;
+  }
+
+  /* 顶栏显示菜单按钮 */
+  .topbar-menu-btn {
+    display: flex !important;
+  }
+}
+
+/* 平板横屏(1024px以下但大于768px)适度收窄 */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .sidebar {
+    width: 220px;
+    padding: 20px 14px 14px;
+  }
+
+  .nav-item {
+    font-size: 12.5px;
+    padding: 10px 12px;
+  }
+
+  .brand-copy strong {
+    font-size: 17px;
+  }
+}
+
+/* 移动端竖屏 */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 280px;
+    max-width: 85vw;
+  }
+
+  /* 导航项更大以便触摸 */
+  .nav-item {
+    padding: 13px 16px;
+    font-size: 14px;
+  }
+
+  .nav-item > svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* ---------------- 侧边栏滚动优化 ---------------- */
+
+.main-nav {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(244, 239, 227, 0.2) transparent;
+}
+
+.main-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.main-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.main-nav::-webkit-scrollbar-thumb {
+  background: rgba(244, 239, 227, 0.2);
+  border-radius: 3px;
+}
+
+.main-nav::-webkit-scrollbar-thumb:hover {
+  background: rgba(244, 239, 227, 0.3);
+}
+
+/* ---------------- 侧边栏注释/提示优化 ---------------- */
+
+.sidebar-note {
+  margin: 16px 8px 0;
+  padding: 10px 12px;
+  border-left: 2px solid rgba(217, 95, 43, 0.4);
+  background: rgba(217, 95, 43, 0.08);
+  border-radius: 4px;
+}
+
+.sidebar-note-title {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--accent-dark);
+  letter-spacing: 0.03em;
+  margin-bottom: 4px;
+}
+
+.sidebar-note p {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------------- 辅助功能增强 ---------------- */
+
+/* 确保导航项在键盘导航时可见焦点 */
+.nav-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* 跳过链接(供键盘用户快速跳转到主内容) */
+.skip-to-content {
+  position: fixed;
+  top: -50px;
+  left: 10px;
+  z-index: 999;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 4px;
+  transition: top 0.2s ease;
+}
+
+.skip-to-content:focus {
+  top: 10px;
+}

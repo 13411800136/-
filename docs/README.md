@@ -11,6 +11,7 @@
 | [../CONSTRAINTS.md](../CONSTRAINTS.md) | 哪些质量底线不可降低、在哪里执行 | 当前 |
 | [architecture.md](architecture.md) | 模块边界、请求路径、事务/幂等/并发、静态文件 | 当前 |
 | [design-direction.md](design-direction.md) | 视觉方向 brief、落地清单、独立评审与遗留问题 | 当前 |
+| [login-redesign.md](login-redesign.md) | 登录页 GitHub 参考来源、设计规格、改动文件与验证证据 | 当前 |
 | [motion-guidelines.md](motion-guidelines.md) | 动效 skill 来源、频率门、已应用动效、可访问性与维护约定 | 当前 |
 | [api-contract.md](api-contract.md) | 方法路径、认证、Schema、错误、幂等、事务、示例 | 当前 |
 | [data-dictionary.md](data-dictionary.md) | 表、字段、类型、约束、索引、关系、敏感性 | 当前 |
@@ -32,7 +33,7 @@
 | [../tests/reports/2026-12-07-v1.13.1.md](../tests/reports/2026-12-07-v1.13.1.md) | v1.13.1 账号菜单入口验证 | 历史 |
 | [../tests/reports/2026-12-01-v1.9.0.md](../tests/reports/2026-12-01-v1.9.0.md) | 历史修复版收口记录，不代表当前版本 | 历史 |
 | [../tests/reports/2026-11-03-acceptance.md](../tests/reports/2026-11-03-acceptance.md) | 历史 v1.3.0 的 A01-A35 对照，不代表当前版本 | 历史 |
-| [../tests/reports/2026-11-09-github-readiness.md](../tests/reports/2026-11-09-github-readiness.md) | 干净安装、备份恢复、GitHub 上传前检查 | 当前 |
+| [../tests/reports/2026-11-09-github-readiness.md](../tests/reports/2026-11-09-github-readiness.md) | 干净安装、备份恢复、GitHub 上传前检查 | 历史 |
 | [../GITHUB.md](../GITHUB.md) | GitHub 上传前检查、远程命令、上传后验证 | 当前 |
 | [../SECURITY.md](../SECURITY.md) | 禁止提交内容、演示凭据边界、安全问题报告 | 当前 |
 | [../THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) | 直接依赖与许可证 | 当前 |

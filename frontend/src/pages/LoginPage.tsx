@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -16,17 +16,22 @@ import {
 import { useAuth, homeForRole } from '../app/AuthContext';
 import { api, errorMessage } from '../lib/api';
 import type { DemoAccount, Role } from '../lib/types';
-import { Button, Spinner } from '../components/ui';
 
-const ROLE_META: Record<Role, { label: string; icon: typeof UserRound; hint: string }> = {
-  ADMIN: { label: '管理员', icon: Boxes, hint: '订单、采购、成本与库存' },
-  LOGISTICS: { label: '物流', icon: Truck, hint: '到货登记与发货' },
-  PRODUCTION: { label: '效率验证', icon: Factory, hint: '本部门效率验证任务' },
-  QC: { label: '品控', icon: ShieldCheck, hint: '录入检验结果' },
-  PACKING: { label: '包装', icon: PackageCheck, hint: '处理已放行包装' }
+const ROLE_META: Record<Role, { label: string; icon: typeof UserRound }> = {
+  ADMIN: { label: '管理员', icon: Boxes },
+  LOGISTICS: { label: '物流', icon: Truck },
+  PRODUCTION: { label: '生产', icon: Factory },
+  QC: { label: '品控', icon: ShieldCheck },
+  PACKING: { label: '包装', icon: PackageCheck }
 };
 
-const FLOW = ['建单', '采购', '到货', '效率验证', '质检', '包装', '发货'];
+const FLOW = ['建单', '采购', '到货', '生产', '质检', '包装', '发货'];
+
+const FLOATERS = [
+  { tag: '采购到货', text: 'SO-2026-0118', className: 'is-a' },
+  { tag: '质检放行', text: '抽检 100% 通过', className: 'is-b' },
+  { tag: '发货完成', text: '次日达 · 已签收', className: 'is-c' }
+];
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -39,12 +44,58 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<DemoAccount[] | null>(null);
   const [selected, setSelected] = useState<string | null>('admin');
+  const panelRef = useRef<HTMLElement | null>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     api
       .get<DemoAccount[]>('/auth/demo-accounts')
       .then(setAccounts)
       .catch(() => setAccounts(null));
+  }, []);
+
+  // 指针柔光：整页跟随，只写 CSS 变量并逐帧合并，避免每个 pointermove 都触发布局计算。
+  // 用户开启“减少动态效果”时不绑定监听。
+  useEffect(() => {
+    const panel = panelRef.current;
+    const page = pageRef.current;
+    if (!panel || !page) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+
+    let frame = 0;
+    let gx = window.innerWidth * 0.62;
+    let gy = window.innerHeight * 0.3;
+    let px = 68;
+    let py = 22;
+
+    const apply = () => {
+      frame = 0;
+      document.documentElement.style.setProperty('--gx', `${gx}px`);
+      document.documentElement.style.setProperty('--gy', `${gy}px`);
+      panel.style.setProperty('--mx', `${px}%`);
+      panel.style.setProperty('--my', `${py}%`);
+    };
+
+    const onMove = (event: PointerEvent) => {
+      gx = event.clientX;
+      gy = event.clientY;
+      const rect = panel.getBoundingClientRect();
+      px = ((event.clientX - rect.left) / rect.width) * 100;
+      py = ((event.clientY - rect.top) / rect.height) * 100;
+      page.classList.add('is-pointer-active');
+      if (!frame) frame = window.requestAnimationFrame(apply);
+    };
+
+    const onLeave = () => page.classList.remove('is-pointer-active');
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   const choose = (account: DemoAccount) => {
@@ -71,91 +122,109 @@ export function LoginPage() {
   };
 
   return (
-    <div className="login-page">
-      <section className="login-visual">
-        <div className="login-aurora" aria-hidden="true"><span /><span /><span /></div>
-        <div className="login-orbit" aria-hidden="true" />
-        <div className="login-floaters" aria-hidden="true">
-          <span className="login-floater is-a"><em>采购到货</em><b>SO-2026-0118</b></span>
-          <span className="login-floater is-b"><em>质检放行</em><b>抽检 100% 通过</b></span>
-          <span className="login-floater is-c"><em>发货完成</em><b>次日达 · 已签收</b></span>
+    <div className="auth-split" data-auth-page="true" ref={pageRef}>
+      <div className="auth-cursor-glow" aria-hidden="true" />
+      <aside className="auth-brand-panel" ref={panelRef}>
+        <div className="auth-brand-panel-bg" aria-hidden="true" />
+        <div className="auth-aurora" aria-hidden="true">
+          <span className="auth-aurora-a" />
+          <span className="auth-aurora-b" />
         </div>
-        <div className="login-brand">
-          <span className="brand-mark brand-mark-large">厂</span>
-          <div>
+
+        <div className="auth-floaters" aria-hidden="true">
+          {FLOATERS.map((item) => (
+            <span key={item.tag} className={`auth-floater ${item.className}`}>
+              <em>{item.tag}</em>
+              <b>{item.text}</b>
+            </span>
+          ))}
+        </div>
+
+        <div className="auth-brand-top">
+          <span className="auth-brand-mark" aria-hidden="true">厂</span>
+          <div className="auth-brand-copy">
             <strong>厂序</strong>
             <small>FACTORYFLOW / 工厂业务协同</small>
           </div>
         </div>
-        <div className="login-hero">
-          <p className="eyebrow eyebrow-light">ORDER TO DELIVERY</p>
-          <h1>
-            让一张订单，
-            <br />
-            走完整个工厂。
-          </h1>
-          <p className="login-lede">
-            从采购到发货，把分散在车间、仓库和办公室里的动作，收进同一份可追溯的业务记录。
-          </p>
-        </div>
-        <div className="login-flow" aria-label="业务流程">
-          {FLOW.map((step, index) => (
-            <div key={step} className="login-flow-step">
-              <span className="flow-index">{String(index + 1).padStart(2, '0')}</span>
-              <span className="flow-label">{step}</span>
-              {index < FLOW.length - 1 ? <span className="flow-line" /> : null}
-            </div>
-          ))}
-          <span className="flow-travel" aria-hidden="true"><PackageCheck size={13} /></span>
-        </div>
-        <p className="login-flow-note">主流转 7 个工位；电镀本版不适用，未列入。</p>
-        <div className="login-proof">
-          <div>
-            <strong>5</strong>
-            <span>业务角色</span>
-          </div>
-          <div>
-            <strong>9</strong>
-            <span>流程阶段</span>
-          </div>
-          <div>
-            <strong>1</strong>
-            <span>真实数据源</span>
-          </div>
-        </div>
-        <p className="login-disclaimer">合成演示环境 · 不含真实客户、员工或生产数据</p>
-      </section>
 
-      <section className="login-panel">
-        <div className="login-card">
-          <header>
-            <p className="eyebrow">SIGN IN</p>
-            <h2>进入协同系统</h2>
-            <p className="login-subtitle">使用分配的业务账号登录，系统将按角色隔离数据与权限。</p>
+        <div className="auth-brand-main">
+          <div className="auth-brand-hero">
+            <p className="auth-brand-eyebrow">ORDER TO DELIVERY</p>
+            <h1>
+              让一张订单，
+              <br />
+              走完整个工厂。
+            </h1>
+            <p className="auth-brand-lede">
+              从采购到发货，把分散在车间、仓库和办公室里的动作，收进同一份可追溯的业务记录。
+            </p>
+          </div>
+
+          <div className="auth-flow" aria-label="业务流程">
+            {FLOW.map((step, index) => (
+              <div key={step} className="auth-flow-step" style={{ ['--i' as string]: index }}>
+                <span className="auth-flow-index">{String(index + 1).padStart(2, '0')}</span>
+                <span className="auth-flow-label">{step}</span>
+                {index < FLOW.length - 1 ? <span className="auth-flow-line" aria-hidden="true" /> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="auth-brand-foot">
+          <div className="auth-facts">
+            <div>
+              <strong>5</strong>
+              <span>业务角色</span>
+            </div>
+            <div>
+              <strong>9</strong>
+              <span>流程阶段</span>
+            </div>
+            <div>
+              <strong>1</strong>
+              <span>真实数据源</span>
+            </div>
+          </div>
+          <p className="auth-brand-note">合成演示环境 · 不含真实客户、员工或生产数据</p>
+        </div>
+      </aside>
+
+      <main className="auth-form-panel">
+        <div className="auth-form-inner">
+          <header className="auth-form-head">
+            <h2>登录协同系统</h2>
+            <p>使用分配的业务账号登录，系统按角色隔离数据与权限。</p>
           </header>
 
-          <form onSubmit={submit} className="login-form">
-            <label className="login-field">
-              <span>账号</span>
-              <div className="login-input-wrap">
-                <UserRound size={17} />
-                <input
-                  value={username}
-                  onChange={(event) => {
-                    setUsername(event.target.value);
-                    setSelected(null);
-                  }}
-                  autoComplete="username"
-                  placeholder="请输入账号"
-                  required
-                />
+          <form className="auth-card" onSubmit={submit} noValidate>
+            {error ? (
+              <div className="auth-flash" role="alert">
+                {error}
               </div>
-            </label>
-            <label className="login-field">
-              <span>密码</span>
-              <div className="login-input-wrap">
-                <LockKeyhole size={17} />
+            ) : null}
+
+            <div className="auth-field">
+              <label htmlFor="login-username">账号</label>
+              <input
+                id="login-username"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  setSelected(null);
+                }}
+                autoComplete="username"
+                placeholder="请输入账号"
+                required
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="login-password">密码</label>
+              <div className="auth-password">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
@@ -165,66 +234,69 @@ export function LoginPage() {
                 />
                 <button
                   type="button"
-                  className="password-toggle"
+                  className="auth-eye"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-label={showPassword ? '隐藏密码' : '显示密码'}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
-            </label>
-            {error ? <div className="login-error">{error}</div> : null}
-            <Button
-            type="submit"
-            size="lg"
-            loading={loading}
-            className="login-submit"
-          >
-              登录系统 <ArrowRight size={17} />
-            </Button>
+            </div>
+
+            <button type="submit" className="auth-submit" disabled={loading}>
+              {loading ? '正在登录…' : '登录'}
+              {loading ? null : <ArrowRight size={17} />}
+            </button>
           </form>
 
-          <div className="demo-section">
-            <div className="demo-heading">
-              <span>演示身份</span>
-              <small>点击填入合成账号</small>
+          <section className="auth-callout" aria-label="演示身份">
+            <div className="auth-callout-head">
+              <p className="auth-callout-title">演示身份</p>
+              <p className="auth-callout-note">点击填入合成账号</p>
             </div>
             {accounts === null ? (
-              <div className="demo-loading">
-                <Spinner label="读取演示账号" />
-              </div>
+              <p className="auth-callout-loading">正在读取演示账号…</p>
+            ) : accounts.length === 0 ? (
+              <p className="auth-callout-loading">当前环境未开放演示账号</p>
             ) : (
-              <div className="demo-grid">
+              <ul className="auth-roles">
                 {accounts.map((account) => {
                   const meta = ROLE_META[account.role];
                   const Icon = meta.icon;
+                  const isSelected = selected === account.username;
                   return (
-                    <button
-                      key={account.username}
-                      type="button"
-                      className={selected === account.username ? 'demo-account demo-account-active' : 'demo-account'}
-                      onClick={() => choose(account)}
-                    >
-                      <span className={`demo-icon role-${account.role.toLowerCase()}`}>
-                        <Icon size={16} />
-                      </span>
-                      <span className="demo-copy">
-                        <strong>{meta.label}</strong>
-                        <small>{account.displayName}</small>
-                      </span>
-                      {selected === account.username ? <Check size={15} className="demo-check" /> : null}
-                    </button>
+                    <li key={account.username}>
+                      <button
+                        type="button"
+                        className={isSelected ? 'auth-role is-selected' : 'auth-role'}
+                        onClick={() => choose(account)}
+                        aria-pressed={isSelected}
+                      >
+                        <span className="auth-role-icon" data-role={account.role.toLowerCase()}>
+                          <Icon size={15} />
+                        </span>
+                        <span className="auth-role-copy">
+                          <span className="auth-role-name">{meta.label}</span>
+                          <span className="auth-role-user">{account.displayName}</span>
+                        </span>
+                        {isSelected ? <Check size={15} className="auth-role-check" /> : null}
+                      </button>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
-            <p className="demo-hint">账号仅用于本机演示，密码不会记录在浏览器存储中。</p>
-          </div>
+          </section>
+
+          <footer className="auth-meta">
+            <span>v1.18.0</span>
+            <span aria-hidden="true">·</span>
+            <span>业务时区 北京时间 UTC+08:00</span>
+            <span aria-hidden="true">·</span>
+            <span>合成演示环境</span>
+          </footer>
         </div>
-        <p className="login-footnote">
-          厂序 FactoryFlow · 业务时区 北京时间（UTC+08:00） · 合成演示环境
-        </p>
-      </section>
+      </main>
     </div>
   );
 }

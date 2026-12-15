@@ -12,7 +12,7 @@
 ## 1. 用途、版本与功能状态
 
 - 产品版本：`1.18.0`
-- 交付基线：2026-12-11 工作区版本（`v1.18.0`；Git 提交号由交付时仓库记录）
+- 交付基线：`v1.18.0`（源码工作区版；提交/打包时应记录实际 Git commit SHA，本目录未在本次修订中伪造提交号）
 - 运行形态：单进程 Node.js 服务，生产模式同时提供 `/api/v1` 与构建后的前端静态文件
 - 核心闭环：管理员建单 → 采购 → 物流到货 → 管理员下发生产 → 生产反馈 → 管理员下发质检 → 品控录入（可含不合格）→ 管理员 PASS/返工/报废 → 必要时补产复检 → 下发包装 → 包装 → 管理员确认发货 → 物流发货 → 完成
 - v1.1.0 增强：退出登录二次确认；物流/品控/包装历史记录；现场与管理员之间的内部消息；基础数据字段名按客户/供应商/配件区分；已完整到货的任务自动离开待办队列
@@ -166,6 +166,31 @@ Get-NetTCPConnection -LocalPort 8787 -State Listen | Select-Object OwningProcess
 # 确认进程归属后再停止；不要盲杀未知 PID
 ```
 
+### 改完代码后重启（重要）
+
+生产单进程在启动时注册静态资源路由。只执行 `npm run build` 而不重启，浏览器仍会请求旧的文件名，表现为刷新后白屏或资源 404。构建后必须重启服务，两种方式任选：
+
+```powershell
+# 方式一：一条命令完成 停止 → 构建 → 后台启动 → 就绪检查 → 打开浏览器
+npm run restart
+
+# 只重启、不重新构建（例如只改了 .env）
+npm run restart -- -NoBuild
+
+# 不自动打开浏览器（无人值守）
+npm run restart -- -NoBrowser
+```
+
+也可以直接双击根目录的 **`重启厂序.bat`**。脚本只会停止命令行匹配 `backend\dist\server.js` 的 node 进程；若端口被其他程序占用会报错退出，不会误杀。启动后的输出写入 `data/logs/server.out.log` 与 `server.err.log`，停止仍使用 `停止厂序.bat`。
+
+若希望构建后自动重启，可让服务运行在监听模式：
+
+```powershell
+npm run start:watch   # 监听 backend/dist，文件变化自动重启
+```
+
+它只监听后端产物；前端改动仍需先 `npm run build`，构建会重写 `frontend/dist`，此时需配合 `npm run restart` 或刷新前确认已重启。
+
 ### 开发双进程（可选）
 
 ```powershell
@@ -269,7 +294,7 @@ node scripts/backup.mjs --out backups/答辩前
 node scripts/restore.mjs --backup backups/<备份目录> --to backups/restore-check
 ```
 
-脚本拒绝覆盖非空目录；校验 manifest、数据库 SHA-256、`PRAGMA integrity_check`、订单/明细/附件数量和每个附件哈希。实际恢复验证结果见 [v1.13.0 恢复记录](tests/reports/2026-12-07-restore-v1.13.0.txt) 与 [附件恢复记录](tests/reports/2026-12-07-restore-attachments-v1.13.0.txt)。
+脚本拒绝覆盖非空目录；校验 manifest、数据库 SHA-256、`PRAGMA integrity_check`、订单/明细/附件数量和每个附件哈希。仓库内恢复证据为历史隔离演练：v1.15.0 的备份/恢复记录见 [v1.15.0 验证记录](tests/reports/2026-12-08-v1.15.0.md) 及其配套日志；附件内容恢复见 [v1.13.0 附件恢复记录](tests/reports/2026-12-07-restore-attachments-v1.13.0.txt)。这些是对应历史版本的证据，不应称为 v1.18.0 当前版现场重跑；版本适用范围详见 [测试导航](tests/README.md)。
 
 恢复后可用独立端口和路径启动核对：
 
@@ -294,6 +319,7 @@ npm start
 | 端口 8787 被占用 | `Get-NetTCPConnection -LocalPort 8787` | 确认进程归属后停止，或改 `PORT` 并同步文档/代理 |
 | 登录 401“用户名或密码不正确” | 是否用了演示密码；账号是否停用 | 用登录页演示身份填入；生产不使用固定演示密码 |
 | 页面 404 / API 404 | 是否先 `npm run build`；路径是否 `/api/v1` | 单进程模式需要 `frontend/dist`；API 前缀固定。替换 `dist` 后需重启服务，静态路由在启动时注册 |
+| 构建后刷新白屏、静态资源 404 | 是否只 build 未重启 | 资源名带哈希，旧进程仍指向旧文件；执行 `npm run restart` 或双击 `重启厂序.bat` |
 | 写请求返回 409 `IDEMPOTENCY_CONFLICT` | 同一幂等键被用于不同内容 | 刷新确认状态；新业务意图换新键，不要复用旧键 |
 | 到货/包装/发货被 409 拒绝 | 查看 `error.details` 的 available/remaining | 按剩余量调整；不要绕过前端直接改库 |
 | 上传 415/413 | 是否 PDF/PNG/JPG、≤20MB、魔数有效 | 转成真实文件；超限文件压缩或走线下 |
@@ -326,7 +352,7 @@ npm start
 
 上传步骤、远程仓库命令、公开/私有取舍和上传后验证见 [GITHUB.md](GITHUB.md)。安全边界与禁止提交内容见 [SECURITY.md](SECURITY.md)，本次干净安装/备份恢复检查见 [GitHub 准备记录](tests/reports/2026-11-09-github-readiness.md)。
 
-仓库自带 `.github/workflows/ci.yml`：推送到 `main`/`master` 或发起 PR 时，在 Node 24 上执行 `npm ci`、类型检查、69 个后端测试和构建；E2E 需要浏览器，未放进 CI，仍按本文命令在本机执行。
+仓库自带 `.github/workflows/ci.yml`：推送到 `main`/`master` 或发起 PR 时，在 Node 24 上执行 `npm ci`、类型检查、后端测试和构建；E2E 需要浏览器，未放进 CI，仍按本文命令在本机执行。当前 v1.18.0 本地验证记录为 82 个后端测试、5 个 E2E；CI 的实际运行结果以 GitHub Actions 对应提交记录为准。
 
 ---
 

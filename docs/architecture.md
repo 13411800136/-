@@ -1,6 +1,6 @@
 # 架构说明：厂序 FactoryFlow
 
-版本/基线：v1.9.0 / 2026-12-01
+适用实现基线：v1.18.0 / 2026-12-14（本轮核对现行架构；历史设计记录见 ADR 与 CHANGELOG）
 关联：[PRD](../PRD-factory.md) · [接口合同](api-contract.md) · [数据字典](data-dictionary.md) · [状态与数量](state-and-quantity.md)
 
 ## 1. 系统上下文

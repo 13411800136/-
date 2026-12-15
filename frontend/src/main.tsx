@@ -12,6 +12,9 @@ import './styles/theme-system.css';
 import './styles/motion.css';
 import './styles/theme-consistency.css';
 import './styles/legacy-line.css';
+import './styles/login-auth.css';
+import './styles/ui-enhancements.css';
+import './styles/sidebar-enhancements.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

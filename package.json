@@ -16,6 +16,8 @@
     "dev:web": "npm run dev -w frontend",
     "build": "npm run build -w backend && npm run build -w frontend",
     "start": "node backend/dist/server.js",
+    "start:watch": "node --watch backend/dist/server.js",
+    "restart": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restart.ps1",
     "migrate": "npm run migrate -w backend",
     "seed": "npm run seed -w backend -- --yes",
     "setup": "npm run migrate && npm run seed",

@@ -9,7 +9,7 @@ test('响应丢失：显示结果未知，同键重试只生成一张订单', as
   await page.goto('/login', { waitUntil: 'networkidle' });
   await page.locator('input[autocomplete="username"]').fill('admin');
   await page.locator('input[autocomplete="current-password"]').fill('Demo@2026');
-  await page.getByRole('button', { name: /登录系统/ }).click();
+  await page.getByRole('button', { name: /^登录$/ }).click();
   await page.waitForURL('**/admin');
 
   const productName = `网络重试验证-${Date.now()}`;

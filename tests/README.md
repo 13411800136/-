@@ -1,17 +1,17 @@
 # 测试导航
 
-版本：v1.18.0 / 2026-12-08
+适用版本：v1.18.0 / 文档核对 2026-12-14
 
 | 层级 | 目录/命令 | 依赖 | 是否写库 | 结果记录 |
 | --- | --- | --- | --- | --- |
 | 纯逻辑单测 | `backend/tests/unit`；`cd backend; npm run test:unit` | Node 24 | 否 | 本目录报告 |
 | API + 真实 DB 集成 | `backend/tests/integration`；`cd backend; npm run test:integration` | 临时 SQLite | 写临时库，结束删除 | 本目录报告 |
-| 全部后端测试 | `cd backend; npm run test` | 临时 SQLite | 是（临时） | `tests/reports/2026-12-01-v1.9.0.md` |
+| 全部后端测试 | `cd backend; npm run test` | 临时 SQLite | 是（临时） | 当前版本报告 `tests/reports/2026-12-11-v1.18.0.md`；历史逐轮记录另列 |
 | 浏览器端到端 | 根目录；`npm run test:e2e` | 已构建前端 + 独立临时库 8788 + Edge | 不写 `data/factory.db` | `tests/evidence/e2e/`、Playwright 报告 |
 | HTTP 验收冒烟 | 根目录；`npm run test:acceptance` | 运行中服务 | 写真实演示库（合成订单） | `tests/reports/acceptance-run.txt` |
 | 备份 | 根目录；`node scripts/backup.mjs` | 运行库可读 | 写 `backups/` | `tests/reports/` |
 | 恢复 | 根目录；`node scripts/restore.mjs --backup <dir> --to <new>` | 备份目录 | 只写新隔离目录 | `tests/reports/` |
-| 上传准备检查 | 根目录；见 `GITHUB.md` | Node 24 + Git | 否（干净目录另建） | `reports/2026-11-09-github-readiness.md` |
+| 上传准备检查 | 根目录；见 `GITHUB.md` | Node 24 + Git | 否（干净目录另建） | `tests/reports/2026-11-09-github-readiness.md`（历史记录） |
 
 ## 隔离防线
 
@@ -34,3 +34,9 @@
 - 未做生产级高并发压测（SQLite 单写者）；只做两连接正确性测试，不宣称性能指标。
 - 未做跨浏览器矩阵（仅 Edge/Chromium）；响应式在 1440/1024/390 检查。
 - 未做故障注入之外的网络代理/断网设备级测试；应用层“响应丢失”已用 Playwright 路由模拟。
+
+## 证据版本适用范围
+
+- `2026-12-11-v1.18.0.md` 是当前样式修订及回归记录，报告记载 typecheck/build、后端 82/82、E2E 5/5；它未重新执行干净安装、迁移、备份恢复。
+- `2026-12-10-clean-room-v1.17.0.log` 是 v1.17.0 干净环境证据；由于 v1.18.0 仅改样式，报告将其作为前一版本环境基线，但不应描述为 v1.18.0 独立复验。
+- 备份恢复的近期完整记录见 `2026-12-08-v1.15.0.md` 及配套日志；附件内容恢复证据还引用 v1.13.0 隔离演练。若验收要求当前版本现场恢复，应按 README 在新隔离目录执行并追加记录。

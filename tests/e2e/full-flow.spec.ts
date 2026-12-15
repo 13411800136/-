@@ -9,7 +9,7 @@ async function login(page: Page, username: string): Promise<void> {
   await page.goto('/login', { waitUntil: 'networkidle' });
   await page.locator('input[autocomplete="username"]').fill(username);
   await page.locator('input[autocomplete="current-password"]').fill('Demo@2026');
-  await page.getByRole('button', { name: /登录系统/ }).click();
+  await page.getByRole('button', { name: /^登录$/ }).click();
   await page.waitForURL((url) => !url.pathname.endsWith('/login'));
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(350);
