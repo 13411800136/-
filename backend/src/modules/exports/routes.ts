@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { writeAudit } from '../../common/audit.js';
 import { createAuthenticate, requireAdmin } from '../../common/auth.js';
+import { errors } from '../../common/errors.js';
 import { ok } from '../../common/http.js';
 import { businessDate } from '../../common/time.js';
 import { validate } from '../../common/validation.js';
@@ -443,7 +444,9 @@ export async function registerExportRoutes(app: FastifyInstance, ctx: AppContext
         buffer = await buildExport(spec, format);
       } catch (error) {
         if ((error as Error).message === 'NO_CJK_FONT') {
-          throw new Error('当前系统缺少中文字体，无法生成 PDF；请改用 xlsx 或 docx');
+          throw errors.feature(
+            '当前系统缺少单字体中文文件（.ttf/.otf），无法生成 PDF；请改用 xlsx 或 docx，或通过 CJK_FONT_PATH 指定字体'
+          );
         }
         throw error;
       }

@@ -1,4 +1,4 @@
-﻿import { existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
@@ -43,13 +43,34 @@ export function isExportFormat(value: string): value is ExportFormat {
   return value === 'xlsx' || value === 'docx' || value === 'pdf';
 }
 
-/** 生成 PDF 需要中文字体；优先使用 Windows 自带黑体，缺失时返回 null 由调用方给出明确错误。 */
+/**
+ * 生成 PDF 需要“单字体文件”（.ttf/.otf）。PDFKit 不支持 .ttc 字体集合，
+ * 因此这里只接受单字体文件，并支持 CJK_FONT_PATH 显式指定。
+ * 找不到时返回 null，由调用方给出明确错误（而不是让 PDFKit 抛底层异常）。
+ */
 export function resolveCjkFont(): string | null {
+  const explicit = process.env.CJK_FONT_PATH;
+  if (explicit && existsSync(explicit) && /\.(ttf|otf)$/i.test(explicit)) return explicit;
+
   const windir = process.env.WINDIR ?? 'C:\\Windows';
-  const candidates = ['simhei.ttf', 'msyh.ttc', 'simsun.ttc', 'Deng.ttf'];
-  for (const name of candidates) {
-    const absolute = join(windir, 'Fonts', name);
-    if (existsSync(absolute)) return absolute;
+  const windowsCandidates = [
+    join(windir, 'Fonts', 'simhei.ttf'),
+    join(windir, 'Fonts', 'Deng.ttf'),
+    join(windir, 'Fonts', 'simkai.ttf')
+  ];
+  const linuxCandidates = [
+    '/usr/share/fonts/truetype/noto/NotoSansCJKsc-Regular.otf',
+    '/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf',
+    '/usr/share/fonts/truetype/wqy/wqy-microhei.ttf',
+    '/usr/share/fonts/truetype/arphic/uming.ttf'
+  ];
+  const macCandidates = [
+    '/System/Library/Fonts/Supplemental/Songti.ttc',
+    '/Library/Fonts/Arial Unicode.ttf'
+  ];
+  const candidates = [...windowsCandidates, ...linuxCandidates, ...macCandidates];
+  for (const absolute of candidates) {
+    if (/\.(ttf|otf)$/i.test(absolute) && existsSync(absolute)) return absolute;
   }
   return null;
 }
@@ -236,4 +257,3 @@ export const EXPORT_CONTENT_TYPES: Record<ExportFormat, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   pdf: 'application/pdf'
 };
-

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { call, createTestEnv, futureDate, key, login, masterIds, type TestEnv } from '../helpers.js';
+import { resolveCjkFont } from '../../src/modules/exports/reports.js';
 
 /**
  * F（R19）报表导出验收：采购/生产/质检/发货 × xlsx/docx/pdf，含导出历史与鉴权。
@@ -104,9 +105,15 @@ for (const report of REPORTS) {
     assert.equal(docx.rawPayload.subarray(0, 2).toString('binary'), 'PK');
 
     const pdf = await call(env.app, admin, 'GET', `/exports/${report}?format=pdf`);
-    assert.equal(pdf.statusCode, 200, pdf.body);
-    assert.match(String(pdf.headers['content-type']), /application\/pdf/);
-    assert.equal(pdf.rawPayload.subarray(0, 5).toString('ascii'), '%PDF-');
+    if (resolveCjkFont()) {
+      assert.equal(pdf.statusCode, 200, pdf.body);
+      assert.match(String(pdf.headers['content-type']), /application\/pdf/);
+      assert.equal(pdf.rawPayload.subarray(0, 5).toString('ascii'), '%PDF-');
+    } else {
+      // 无单字体中文文件的环境（如未装字体的 Linux CI）应给出明确错误，而不是 500
+      assert.equal(pdf.statusCode, 409, pdf.body);
+      assert.match(pdf.json().error.message, /PDF/);
+    }
 
     const denied = await call(env.app, prod, 'GET', `/exports/${report}?format=xlsx`);
     assert.equal(denied.statusCode, 403);

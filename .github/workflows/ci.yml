@@ -26,6 +26,18 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # PDF 导出需要单字体中文文件（.ttf/.otf）。未安装时测试会验证“明确报错”的分支。
+      - name: Prepare CJK font for PDF export
+        run: |
+          mkdir -p "$RUNNER_TEMP/fonts"
+          curl -fsSL -o "$RUNNER_TEMP/fonts/NotoSansSC-Regular.otf" \
+            https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf || true
+          if [ -s "$RUNNER_TEMP/fonts/NotoSansSC-Regular.otf" ]; then
+            echo "CJK_FONT_PATH=$RUNNER_TEMP/fonts/NotoSansSC-Regular.otf" >> "$GITHUB_ENV"
+          else
+            echo "CJK 字体下载失败，PDF 用例将走“无字体”分支"
+          fi
+
       - name: Typecheck
         run: npm run typecheck
 
