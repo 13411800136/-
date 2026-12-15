@@ -82,7 +82,8 @@ npm start
 - 验证：前端 typecheck / build 通过；后端 **82/82**；E2E **5/5**；四套主题 × 明暗与 11 档宽度无横向溢出。
 - 推送前仍需：`git status --short` 确认工作区、`git log -1 --oneline` 记录真实提交号、按第 1 节核对无运行数据与秘密。
 - 实际推送结果（2026-12-15）：提交 `764f922` 已推送至 `origin/main`（`a467d5f..764f922`）。远程仓库：<https://github.com/13411800136/->
-- 尚未执行：`git tag v1.18.0`、GitHub Release 与 Pages 配置。需要时按第 2 节命令补打标签。
+- F 扩展补全后：`main` 现为 `466ae3e`（`08f4f2c`、`466ae3e` 两次提交均已推送）；标签 `v1.18.0` 已指向该提交并推送（`0f18343` → `466ae3e`）。
+- 尚未执行：GitHub Release（需网页或带 token 的 API）与 Pages 配置。
 
 ## 6. 历史实际结果（2026-11-14）
 
