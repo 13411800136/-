@@ -520,3 +520,21 @@
     min-width: 100%;
   }
 }
+
+/* R17 多层级附件：嵌在采购单/生产任务卡片内部时用轻量样式，避免双层卡片 */
+.owner-attachments {
+  margin-top: 12px;
+  padding: 10px 12px 4px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.owner-attachments .section-title {
+  margin-bottom: 6px;
+}
+
+.owner-attachments .attachment-list li {
+  padding: 6px 0;
+}

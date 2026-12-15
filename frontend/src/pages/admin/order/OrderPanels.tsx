@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -301,6 +301,171 @@ export function AttachmentPanel({
                 title="删除附件（软删除，可在审计中追溯）"
               >
                 <Trash2 size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * F（R17）多层级附件：采购单与生产任务各有一套上传/下载/软删除，
+ * 与订单级附件共用后端 allowlist、魔数校验与 20MB 限制。
+ */
+export function OwnerAttachments({
+  ownerType,
+  ownerId,
+  title,
+  hint
+}: {
+  ownerType: 'PURCHASE' | 'PRODUCTION';
+  ownerId: string;
+  title: string;
+  hint?: string;
+}) {
+  const toast = useToast();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [items, setItems] = useState<Attachment[] | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const basePath =
+    ownerType === 'PURCHASE' ? `/purchase-orders/${ownerId}/attachments` : `/production-orders/${ownerId}/attachments`;
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get<{ items: Attachment[] }>(basePath)
+      .then((result) => {
+        if (alive) setItems(result.items);
+      })
+      .catch((reason: unknown) => {
+        if (alive) setError(errorMessage(reason));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [basePath]);
+
+  const reload = async () => {
+    try {
+      const result = await api.get<{ items: Attachment[] }>(basePath);
+      setItems(result.items);
+    } catch (reason) {
+      setError(errorMessage(reason));
+    }
+  };
+
+  const upload = async (file: File) => {
+    setError(null);
+    const name = file.name.toLowerCase();
+    const allowed =
+      file.type === 'application/pdf' ||
+      file.type === 'image/png' ||
+      file.type === 'image/jpeg' ||
+      name.endsWith('.pdf') ||
+      name.endsWith('.png') ||
+      name.endsWith('.jpg') ||
+      name.endsWith('.jpeg');
+    if (!allowed) return setError('只允许上传 PDF、PNG、JPG/JPEG 文件');
+    if (file.size > 20 * 1024 * 1024) return setError('文件不能超过 20 MB');
+    setUploading(true);
+    try {
+      await api.upload(basePath, file);
+      toast.success('附件已上传', file.name);
+      await reload();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const download = async (attachment: Attachment) => {
+    try {
+      const { blob, filename } = await api.download(`/attachments/${attachment.id}/download`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      toast.error('下载失败', errorMessage(reason));
+    }
+  };
+
+  const remove = async (attachment: Attachment) => {
+    if (!window.confirm(`删除附件「${attachment.originalName}」？删除后下载立即失效，元数据保留供审计。`)) return;
+    try {
+      await api.delete(`/attachments/${attachment.id}`);
+      toast.success('附件已删除', attachment.originalName);
+      await reload();
+    } catch (reason) {
+      toast.error('删除失败', errorMessage(reason));
+    }
+  };
+
+  return (
+    <div className="attachment-panel owner-attachments">
+      <SectionTitle
+        title={title}
+        hint={hint ?? 'PDF / PNG / JPG · 最大 20 MB'}
+        action={
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Upload size={14} />}
+            loading={uploading}
+            onClick={() => inputRef.current?.click()}
+          >
+            上传
+          </Button>
+        }
+      />
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void upload(file);
+        }}
+      />
+      {error ? <p className="field-error">{error}</p> : null}
+      {items === null ? (
+        <p className="muted-note">正在读取附件…</p>
+      ) : items.length === 0 ? (
+        <p className="muted-note">暂无附件。</p>
+      ) : (
+        <ul className="attachment-list">
+          {items.map((attachment) => (
+            <li key={attachment.id}>
+              <span className="attachment-icon">
+                <FileText size={16} />
+              </span>
+              <div className="attachment-copy">
+                <strong title={attachment.originalName}>{attachment.originalName}</strong>
+                <small>
+                  {(attachment.size / 1024).toFixed(1)} KB · {attachment.uploadedByName} · {fmtDateTime(attachment.createdAt)}
+                </small>
+              </div>
+              <button type="button" className="icon-button" onClick={() => void download(attachment)} aria-label="下载附件">
+                <Download size={15} />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => void remove(attachment)}
+                aria-label="删除附件"
+                title="软删除，可在审计中追溯"
+              >
+                <Trash2 size={15} />
               </button>
             </li>
           ))}

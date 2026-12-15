@@ -38,6 +38,7 @@ import {
   AttachmentPanel,
   DeliverySummary,
   OrderTimeline,
+  OwnerAttachments,
   PriceVisibility,
   ProfitPanel,
   StageStepper
@@ -410,6 +411,12 @@ export function OrderDetailPage() {
                     ) : (
                       <p className="muted-note">物流尚未登记到货。到齐后管理员可下发生产。</p>
                     )}
+                    <OwnerAttachments
+                      ownerType="PURCHASE"
+                      ownerId={purchase.id}
+                      title="采购附件"
+                      hint="采购单级的图纸/报价单，与订单附件分开归档"
+                    />
                   </>
                 ) : null}
               </div>
@@ -502,6 +509,12 @@ export function OrderDetailPage() {
                       }}
                       departments={options.data?.departments ?? []}
                       onDone={detail.reload}
+                    />
+                    <OwnerAttachments
+                      ownerType="PRODUCTION"
+                      ownerId={task.id}
+                      title="任务附件"
+                      hint="工序图纸/首件照片，随任务归档"
                     />
                     {task.feedbacks.length > 0 ? (
                       <ul className="record-list">
