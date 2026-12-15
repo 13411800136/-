@@ -31,6 +31,11 @@ const CATEGORY_LABELS: Record<string, string> = {
   PACKING: '包装'
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: '管理员',
+  ...CATEGORY_LABELS
+};
+
 interface CustomerRow {
   id: string;
   code: string;
@@ -720,23 +725,28 @@ function UserEditModal({
 }) {
   const toast = useToast();
   const [displayName, setDisplayName] = useState(user.displayName);
+  const [role, setRole] = useState(user.role);
   const [departmentId, setDepartmentId] = useState(user.departmentId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const category = user.role === 'ADMIN' ? null : user.role;
+  const category = role === 'ADMIN' ? null : role;
   const options = departments.filter((department) => department.active && department.category === category);
 
   const save = async () => {
     setError(null);
     if (!displayName.trim()) return setError('请填写姓名');
-    if (user.role !== 'ADMIN' && !departmentId) return setError('现场角色必须绑定所属部门');
+    if (role !== 'ADMIN' && !departmentId) return setError('现场角色必须绑定所属部门');
     setSaving(true);
     try {
       await api.patch('/users/' + user.id, {
         displayName: displayName.trim(),
-        departmentId: user.role === 'ADMIN' ? null : departmentId || null
+        role,
+        departmentId: role === 'ADMIN' ? null : departmentId || null
       });
-      toast.success('员工已更新', user.displayName + ' 的部门已重新绑定');
+      toast.success(
+        '员工已更新',
+        role === user.role ? `${user.displayName} 的资料已保存` : `${user.displayName} 已变更为 ${ROLE_LABELS[role] ?? role}，旧会话已失效`
+      );
       onDone();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -767,13 +777,37 @@ function UserEditModal({
         <Field label="姓名" required>
           <TextInput value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={40} />
         </Field>
-        {user.role === 'ADMIN' ? (
+        <Field
+          label="角色"
+          required
+          hint="变更为现场角色需同时选择对应类别的部门；角色变更会立即撤销该账号的所有旧会话。"
+        >
+          <Select
+            value={role}
+            onChange={(event) => {
+              const nextRole = event.target.value as UserRow['role'];
+              setRole(nextRole);
+              // 角色变化后原部门类别可能不匹配，自动清空，交给用户重选
+              if (nextRole === 'ADMIN' || departmentId) {
+                const current = departments.find((department) => department.id === departmentId);
+                if (!current || current.category !== nextRole) setDepartmentId('');
+              }
+            }}
+          >
+            {Object.entries(ROLE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {role === 'ADMIN' ? (
           <p className="muted-note">管理员不绑定现场部门。</p>
         ) : (
           <Field
             label="所属部门"
             required
-            hint={'请选择类别为「' + (CATEGORY_LABELS[user.role] ?? user.role) + '」的部门；修改后现场任务可见范围立即变化。'}
+            hint={'请选择类别为「' + (CATEGORY_LABELS[role] ?? role) + '」的部门；修改后现场任务可见范围立即变化。'}
           >
             <Select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
               <option value="">请选择部门</option>

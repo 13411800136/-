@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Archive, ChevronDown, ChevronRight, ScrollText, Search, ShieldCheck } from 'lucide-react';
+import { Archive, ChevronDown, ChevronRight, Download, ScrollText, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
@@ -54,6 +54,50 @@ export function AuditPage() {
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
+  const queryString = (extra: Record<string, string> = {}) => {
+    const params = new URLSearchParams(extra);
+    if (keyword) params.set('keyword', keyword);
+    if (resourceType) params.set('resourceType', resourceType);
+    if (result) params.set('result', result);
+    return params.toString();
+  };
+
+  const retention = useAsync<{ retentionDays: number; total: number; expired: number }>(
+    () => api.get('/audit-logs/retention'),
+    []
+  );
+
+  const exportLogs = async (format: 'csv' | 'xlsx') => {
+    try {
+      const { blob, filename } = await api.download(`/audit-logs/export?${queryString({ format })}`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('已导出审计日志', format === 'csv' ? 'CSV（含 UTF-8 BOM）' : 'XLSX 工作簿');
+    } catch (reason) {
+      toast.error('导出失败', errorMessage(reason));
+    }
+  };
+
+  const cleanupExpired = async () => {
+    const days = retention.data?.retentionDays ?? 180;
+    const expired = retention.data?.expired ?? 0;
+    if (!window.confirm(`将删除 ${days} 天前的 ${expired} 条审计记录，且清理动作本身会留一条审计。确认继续？`)) return;
+    try {
+      const response = await api.post<{ deleted: number }>('/audit-logs/cleanup', { olderThanDays: days });
+      toast.success('清理完成', `删除 ${response.deleted} 条过期记录`);
+      retention.reload();
+      audit.reload();
+    } catch (reason) {
+      toast.error('清理失败', errorMessage(reason));
+    }
+  };
+
   const archiveLogs = async () => {
     setArchiveError(null);
     if (!archiveMonth) return setArchiveError('请选择要归档的月份');
@@ -89,11 +133,22 @@ export function AuditPage() {
         description="以自然语言记录谁在什么时候做了什么、对象是谁、结果如何。只追加，不提供修改或删除入口。"
         actions={
           <div className="page-head-actions">
+            <Button variant="secondary" size="sm" icon={<Download size={15} />} onClick={() => void exportLogs('csv')}>
+              导出 CSV
+            </Button>
+            <Button variant="secondary" size="sm" icon={<Download size={15} />} onClick={() => void exportLogs('xlsx')}>
+              导出 XLSX
+            </Button>
+            {(retention.data?.expired ?? 0) > 0 ? (
+              <Button variant="ghost" size="sm" icon={<Trash2 size={15} />} onClick={() => void cleanupExpired()}>
+                清理过期
+              </Button>
+            ) : null}
             <Button variant="secondary" size="sm" icon={<Archive size={15} />} onClick={() => setArchiveOpen(true)}>
               归档日志
             </Button>
             <span className="hint-chip">
-              <ShieldCheck size={14} /> 只追加记录
+              <ShieldCheck size={14} /> 只追加 · 保留 {retention.data?.retentionDays ?? 180} 天
             </span>
           </div>
         }

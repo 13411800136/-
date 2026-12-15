@@ -29,7 +29,7 @@
 | R20 通知 | M + F + v1.6/v1.19 | **已验收** | `common/events.ts`、`modules/notifications/routes.ts`、`reminders.ts`、`server.ts` 调度 | `order-flow.test.ts`、`notifications-dashboard.test.ts`、`notifications-archive.test.ts`、`f-multilevel.test.ts`（分类/补执行） | 关键事件通知；未读一致；分类（业务/交期/系统）筛选与分类未读计数；交期提醒每日去重 + 启动与定时间隔补执行 |
 | R21 看板 | M + v1.4/v1.6 | **已验收** | `modules/dashboard/routes.ts`、`DashboardPage.tsx`、`FinancePage.tsx` | `notifications-dashboard.test.ts`（状态和=总数）、看板与流水截图 | 真实数据；利润卡可跳转订单流水；归档单不计入；空集 0 |
 | R22 异常闭环 | M + F | **已验收** | `modules/exceptions/routes.ts`、`ExceptionsPage.tsx`、`tablet/ExceptionsPage.tsx` | `notifications-dashboard.test.ts`（跨部门 404、受理/解决）、`audit-fixes.test.ts`（职责范围校验、上报人读结论）、`f-multilevel.test.ts`（分类/预计时间/超期） | 待处理/处理中/已解决；分类筛选；受理时可填预计处理时间并通知上报人，列表标记超期；上报人可读结论 |
-| R23 审计 | M | **已验收** | `common/audit.ts`、`modules/audit/routes.ts` | `order-flow.test.ts`、`notifications-dashboard.test.ts`（脱敏/只读） | 关键写操作 + 失败；管理员检索为 F 切片 |
+| R23 审计 | M + F | **已验收** | `common/audit.ts`、`modules/audit/routes.ts` | `order-flow.test.ts`、`notifications-dashboard.test.ts`（脱敏/只读）、`f-account-audit.test.ts`（组合检索/导出/保留） | 关键写操作 + 失败；组合检索、CSV/XLSX 导出、保留策略与清理 |
 | R24 重试与弱网 | M | **已验收** | `frontend/src/lib/api.ts`、`hooks.ts`、各表单 | `network-retry.spec.ts`（结果未知、草稿恢复、同键重试仅一单） | 持久待同步队列 F 未选做；本版本机草稿 |
 | R25 可靠性 | M | **已验收** | `db/database.ts`、`common/idempotency.ts`、各 service | `inventory.test.ts`（两连接并发/同键并发）、`atomicity.test.ts`（中途失败回滚）、`audit-fixes.test.ts`（审计失败回滚、批量删除整批校验）、全部 82 测试 | 事务/约束/幂等/条件更新；测试见报告 |
 | R26 环境交付 | M | **已验收** | `config.ts`、`migrate.ts`、`seed.ts`、`scripts/backup`、`scripts/restore` | 2026-12-08：`2026-12-10-clean-room-v1.17.0.log`（npm ci / typecheck / 82 测试 / build / 7 迁移 / seed / health 200 / login 200）、`2026-12-08-backup-v1.15.0.txt`、`2026-12-08-restore-v1.15.0.txt`（v1.17.0 未改迁移/数据库，备份恢复沿用 v1.15.0；v1.18.0 仅样式层变化，环境证据沿用 v1.17.0）（integrity ok；订单 6、明细 6、附件 0；恢复实例 health 200 / login 200；附件恢复沿用 `2026-12-07-restore-attachments-v1.13.0.txt`：1 个附件 SHA-256 校验通过、登录后下载 200、PDF 魔数 %PDF-；v1.15.1 为前端补丁，未改迁移/数据库，环境证据沿用 v1.15.0） | 单机；无远程部署；附件恢复已用合成 PDF 演练 |
@@ -142,7 +142,7 @@
 
 | 需求 | 是否选做 | 状态 | 已实现切片/边界 | 证据 |
 | --- | --- | --- | --- | --- |
-| R01 F 账户生命周期 | 部分 | **切片已验收** | 停用账号/重置密码撤销旧会话；角色变更、受控设备、管理员账户管理未做 | `master-session.test.ts` |
+| R01 F 账户生命周期 | 是（受控设备为可选项未做） | **已验收** | 停用/重置密码/角色变更均撤销旧会话；角色变更校验部门类别并保护最后一个管理员；可单独撤销某账号全部会话；全流程审计 | `master-session.test.ts`、`f-account-audit.test.ts` |
 | R07 F 多部门/分批反馈 | 部分 | **切片已验收** | 多任务/多部门并行、逐任务反馈与质检；部门任意顺序回流、超量授权未做 | `order-ops.test.ts` |
 | R09 F 部分合格/返工/报废 | 部分 | **部分实现** | 品控可判定整条 QC 记录的 REWORK/SCRAP 并由管理员确认 PASS；返工后补产复检；**未实现** 20% 阈值、按数量混合处置（70 合格/20 返工/10 报废）、返工关联原生产单/原 QC、报废原因强制。 | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`audit-fixes.test.ts` |
 | R12 F 10 分钟撤销 | 否 | 未选做 | 五类业务记录撤销统一 409，不删除记录；额外实现 12h 待采购撤销、进行中撤回与标记删除，单列为“用户追加扩展” | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts` |
@@ -151,7 +151,7 @@
 | R20 F 分类/交期提醒 | 是 | **已验收** | 分类筛选与分类未读计数；全部已读；7 天/逾期交期提醒每日去重；启动与定时间隔补执行（`REMINDER_INTERVAL_MINUTES`） | `f-multilevel.test.ts`、`notifications-*` |
 | R21 F 高级筛选/指标 | 否 | 未选做 | 仅 M 的状态/生产/利润/临期/库存汇总 | 看板截图 |
 | R22 F 异常处理闭环 | 是 | **已验收** | 分类筛选；受理/解决填写结论；预计处理时间（受理时填写，可更新，超期标记）；通知上报人；审计留痕 | `f-multilevel.test.ts`、`notifications-dashboard.test.ts`、`audit-fixes.test.ts` |
-| R23 F 审计管理增强 | 部分 | **切片已验收** | 管理员按资源/结果/关键词检索与前后值；完整审计管理未做 | `notifications-dashboard.test.ts` |
+| R23 F 审计管理增强 | 是 | **已验收** | 资源/结果/关键词/操作者/动作前缀/时间范围组合检索；前后值脱敏；CSV（BOM）与 XLSX 批量导出；保留策略查询与清理（≥30 天，清理留痕） | `f-account-audit.test.ts` |
 | R02/R03/R04/R05/R06/R08/R10/R11/R13/R14/R15/R16/R18/R24/R25/R26/R27 的 F | 否 | 未选做 | 多产品、多采购、多批次、电镀、部门任意回流、超产、多供应商、导入、持久队列等均未实现 | 不提供入口，避免空壳 |
 
 ## 3. 未执行/未验收清单

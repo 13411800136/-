@@ -79,6 +79,7 @@ const userPatch = z.object({
   displayName: requiredText(40, '姓名').optional(),
   departmentId: z.string().min(1).nullable().optional(),
   active: z.boolean().optional(),
+  role: z.enum(['ADMIN', 'LOGISTICS', 'PRODUCTION', 'QC', 'PACKING']).optional(),
   password: z.string().min(8, '密码至少 8 位').max(72, '密码最多 72 位').optional()
 });
 
@@ -495,7 +496,8 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
       }
     }
     if (patch.departmentId !== undefined) {
-      if (before.role === 'ADMIN') {
+      // 允许“管理员改任现场角色”时同时提交部门；仅在仍为管理员时禁止绑定部门。
+      if (before.role === 'ADMIN' && (patch.role === undefined || patch.role === 'ADMIN')) {
         throw errors.validation('管理员不绑定现场部门', [{ path: 'departmentId', message: '应为空' }]);
       }
       if (patch.departmentId !== null) {
@@ -506,11 +508,53 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
         if (!department || department.active !== 1) {
           throw errors.validation('部门不存在或已停用', [{ path: 'departmentId', message: '部门不可用' }]);
         }
-        if (department.category !== before.role) {
+        if (department.category !== (patch.role ?? before.role)) {
           throw errors.validation('部门类别与员工角色不匹配', [{ path: 'departmentId', message: '请选择对应类别的部门' }]);
         }
       }
     }
+
+    // F（R01）角色变更：校验部门类别、保护最后一个管理员，并强制旧会话失效。
+    const nextRole = patch.role ?? (before.role as string);
+    if (patch.role !== undefined && patch.role !== before.role) {
+      const nextDepartmentId =
+        patch.departmentId !== undefined ? patch.departmentId : (before.department_id as string | null);
+      if (patch.role === 'ADMIN') {
+        if (nextDepartmentId) {
+          throw errors.validation('管理员不绑定现场部门', [
+            { path: 'departmentId', message: '请先清空部门再变更为管理员' }
+          ]);
+        }
+      } else {
+        if (!nextDepartmentId) {
+          throw errors.validation('现场角色必须绑定部门', [
+            { path: 'departmentId', message: '请同时选择对应类别的部门' }
+          ]);
+        }
+        const department = db.get<{ category: string; active: number }>(
+          'SELECT category, active FROM departments WHERE id = ?',
+          nextDepartmentId
+        );
+        if (!department || department.active !== 1) {
+          throw errors.validation('部门不存在或已停用', [{ path: 'departmentId', message: '部门不可用' }]);
+        }
+        if (department.category !== patch.role) {
+          throw errors.validation('部门类别与员工角色不匹配', [
+            { path: 'departmentId', message: '请选择对应类别的部门' }
+          ]);
+        }
+      }
+      if (before.role === 'ADMIN' && patch.role !== 'ADMIN') {
+        const adminCount = db.get<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM users WHERE role = 'ADMIN' AND active = 1 AND id <> ?",
+          id
+        );
+        if ((adminCount?.count ?? 0) === 0) {
+          throw errors.conflict('系统必须保留至少一个启用中的管理员');
+        }
+      }
+    }
+
     db.tx(() => {
       const sets: string[] = [];
       const params: Array<string | number | null> = [];
@@ -531,14 +575,18 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
         sets.push('password_hash = ?', 'password_salt = ?');
         params.push(hash, salt);
       }
-      if (patch.active === false || patch.password !== undefined) {
+      if (patch.role !== undefined && patch.role !== before.role) {
+        sets.push('role = ?');
+        params.push(nextRole);
+      }
+      if (patch.active === false || patch.password !== undefined || (patch.role !== undefined && patch.role !== before.role)) {
         sets.push('session_version = session_version + 1');
       }
       sets.push('updated_at = ?');
       params.push(nowIso());
       params.push(id);
       db.run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, ...params);
-      if (patch.active === false || patch.password !== undefined) {
+      if (patch.active === false || patch.password !== undefined || (patch.role !== undefined && patch.role !== before.role)) {
         db.run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', nowIso(), id);
       }
       const after = db.get<Record<string, unknown>>('SELECT * FROM users WHERE id = ?', id);
@@ -557,7 +605,31 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
   });
 
   app.post('/users/:id/reject-role-change', admin, async () => {
-    throw errors.feature('角色变更属于账户管理增强能力，当前版本未启用；请新建对应角色账号');
+    throw errors.feature('角色变更请直接使用 PATCH /users/:id 的 role 字段；本端点保留用于兼容旧前端');
+  });
+
+  // F（R01）账户生命周期：撤销某账号全部会话（不修改密码）
+  app.post('/users/:id/revoke-sessions', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const actor = request.auth!.user;
+    const target = db.get<{ id: string; username: string }>('SELECT id, username FROM users WHERE id = ?', id);
+    if (!target) throw errors.notFound('员工账号不存在');
+    const result = db.run(
+      'UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
+      nowIso(),
+      id
+    );
+    db.run('UPDATE users SET session_version = session_version + 1, updated_at = ? WHERE id = ?', nowIso(), id);
+    writeAudit(db, {
+      requestId: request.id,
+      actor,
+      action: 'USER_SESSIONS_REVOKED',
+      resourceType: 'USER',
+      resourceId: id,
+      result: 'SUCCESS',
+      after: { username: target.username, revoked: Number(result.changes ?? 0) }
+    });
+    return ok(reply, request, { id, revoked: Number(result.changes ?? 0) });
   });
 }
 
