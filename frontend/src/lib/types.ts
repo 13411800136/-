@@ -525,6 +525,8 @@ export interface ExceptionItem {
   resolvedAt?: string | null;
   resolvedByName?: string | null;
   resolutionNote?: string;
+  etaAt?: string | null;
+  etaOverdue?: boolean;
   createdAt: string;
 }
 

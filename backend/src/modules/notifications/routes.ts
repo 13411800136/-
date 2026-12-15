@@ -17,6 +17,7 @@ export async function registerNotificationRoutes(app: FastifyInstance, ctx: AppC
     const query = validate(
       z.object({
         unreadOnly: z.enum(['0', '1']).optional(),
+        category: z.enum(['BUSINESS', 'DUE', 'SYSTEM']).optional(),
         limit: z.coerce.number().int().min(1).max(100).default(50)
       }),
       request.query
@@ -26,6 +27,7 @@ export async function registerNotificationRoutes(app: FastifyInstance, ctx: AppC
     const rows = db.all<{
       id: string;
       event_type: string;
+      category: string | null;
       title: string;
       body: string;
       resource_type: string;
@@ -33,10 +35,13 @@ export async function registerNotificationRoutes(app: FastifyInstance, ctx: AppC
       read_at: string | null;
       created_at: string;
     }>(
-      `SELECT id, event_type, title, body, resource_type, resource_id, read_at, created_at
-       FROM notifications WHERE recipient_id = ? AND deleted_at IS NULL ${query.unreadOnly === '1' ? 'AND read_at IS NULL' : ''}
+      `SELECT id, event_type, category, title, body, resource_type, resource_id, read_at, created_at
+       FROM notifications WHERE recipient_id = ? AND deleted_at IS NULL
+         ${query.unreadOnly === '1' ? 'AND read_at IS NULL' : ''}
+         ${query.category ? 'AND category = ?' : ''}
        ORDER BY created_at DESC LIMIT ?`,
       actor.id,
+      ...(query.category ? [query.category] : []),
       query.limit
     );
     const unread = db.get<{ count: number }>(
@@ -47,6 +52,7 @@ export async function registerNotificationRoutes(app: FastifyInstance, ctx: AppC
       items: rows.map((row) => ({
         id: row.id,
         eventType: row.event_type,
+        category: row.category ?? 'SYSTEM',
         title: row.title,
         body: row.body,
         resourceType: row.resource_type,
@@ -55,7 +61,15 @@ export async function registerNotificationRoutes(app: FastifyInstance, ctx: AppC
         readAt: row.read_at,
         createdAt: row.created_at
       })),
-      unreadCount: unread?.count ?? 0
+      unreadCount: unread?.count ?? 0,
+      // 分类计数供前端筛选行显示未读数
+      categoryCounts: db.all<{ category: string; count: number }>(
+        `SELECT COALESCE(category, 'SYSTEM') AS category, COUNT(*) AS count
+         FROM notifications
+         WHERE recipient_id = ? AND deleted_at IS NULL AND read_at IS NULL
+         GROUP BY COALESCE(category, 'SYSTEM')`,
+        actor.id
+      )
     });
   });
 

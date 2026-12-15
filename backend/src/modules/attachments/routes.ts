@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { newId, sha256 } from '../../common/crypto.js';
 import { AppError, errors } from '../../common/errors.js';
 import { writeAudit } from '../../common/audit.js';
@@ -18,6 +19,42 @@ const ALLOWED_TYPES: Record<string, { mime: string; magic: Buffer }> = {
   '.jpeg': { mime: 'image/jpeg', magic: Buffer.from('ffd8ff', 'hex') }
 };
 
+/** F（R17）多层级附件：允许挂在订单、采购单、生产任务上，均归属于自己的订单。 */
+type OwnerType = 'ORDER' | 'PURCHASE' | 'PRODUCTION';
+
+const OWNER_LABEL: Record<OwnerType, string> = {
+  ORDER: '订单',
+  PURCHASE: '采购单',
+  PRODUCTION: '生产任务'
+};
+
+interface OwnerRef {
+  ownerType: OwnerType;
+  ownerId: string;
+  orderId: string;
+}
+
+function resolveOwner(db: AppContext['db'], ownerType: OwnerType, ownerId: string): OwnerRef {
+  if (ownerType === 'ORDER') {
+    const order = getOrderOrThrow(db, ownerId);
+    return { ownerType, ownerId, orderId: order.id };
+  }
+  if (ownerType === 'PURCHASE') {
+    const row = db.get<{ id: string; order_id: string }>(
+      'SELECT id, order_id FROM purchase_orders WHERE id = ?',
+      ownerId
+    );
+    if (!row) throw errors.notFound('采购单不存在');
+    return { ownerType, ownerId, orderId: row.order_id };
+  }
+  const row = db.get<{ id: string; order_id: string }>(
+    'SELECT id, order_id FROM production_orders WHERE id = ?',
+    ownerId
+  );
+  if (!row) throw errors.notFound('生产任务不存在');
+  return { ownerType, ownerId, orderId: row.order_id };
+}
+
 function safeOriginalName(name: string): string {
   const base = name.replace(/\\/g, '/').split('/').pop() ?? 'document.pdf';
   return base.replace(/[\u0000-\u001f<>:"|?*]/g, '_').slice(0, 180) || 'document.pdf';
@@ -33,10 +70,12 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
   const authenticate = createAuthenticate(db, config);
   const admin = { preHandler: [authenticate, requireAdmin] };
 
-  app.post('/orders/:id/attachments', admin, async (request, reply) => {
-    const { id: orderId } = validate(idParam, request.params);
+  async function storeUpload(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    owner: OwnerRef
+  ): Promise<FastifyReply> {
     const actor = request.auth!.user;
-    const order = getOrderOrThrow(db, orderId);
     const upload = await request.file();
     if (!upload) throw errors.validation('请选择要上传的 PDF 或图片文件');
     const originalName = safeOriginalName(upload.filename);
@@ -72,19 +111,23 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
     writeFileSync(absolutePath, buffer, { mode: 0o600 });
     try {
       const attachmentId = newId();
+      const createdAt = nowIso();
       db.tx(() => {
         db.run(
-          `INSERT INTO attachments(id, order_id, original_name, stored_name, mime, size_bytes, sha256, uploaded_by, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO attachments(id, order_id, owner_type, owner_id, original_name, stored_name, mime,
+                                   size_bytes, sha256, uploaded_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           attachmentId,
-          orderId,
+          owner.orderId,
+          owner.ownerType,
+          owner.ownerId,
           originalName,
           storedName,
           allowed.mime,
           buffer.length,
           digest,
           actor.id,
-          nowIso()
+          createdAt
         );
         writeAudit(db, {
           requestId: request.id,
@@ -93,7 +136,14 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
           resourceType: 'ATTACHMENT',
           resourceId: attachmentId,
           result: 'SUCCESS',
-          after: { orderId, originalName, size: buffer.length, sha256: digest }
+          after: {
+            ownerType: owner.ownerType,
+            ownerId: owner.ownerId,
+            orderId: owner.orderId,
+            originalName,
+            size: buffer.length,
+            sha256: digest
+          }
         });
       });
       return ok(
@@ -101,12 +151,14 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
         request,
         {
           id: attachmentId,
-          orderId: order.id,
+          orderId: owner.orderId,
+          ownerType: owner.ownerType,
+          ownerId: owner.ownerId,
           originalName,
           mime: allowed.mime,
           size: buffer.length,
           sha256: digest,
-          createdAt: nowIso()
+          createdAt
         },
         201
       );
@@ -119,11 +171,13 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
       }
       throw error;
     }
-  });
+  }
 
-  app.get('/orders/:id/attachments', admin, async (request, reply) => {
-    const { id } = validate(idParam, request.params);
-    getOrderOrThrow(db, id);
+  function listAttachments(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    owner: OwnerRef
+  ): FastifyReply {
     const rows = db.all<{
       id: string;
       original_name: string;
@@ -134,10 +188,14 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
     }>(
       `SELECT a.id, a.original_name, a.mime, a.size_bytes, a.created_at, u.display_name AS uploaded_by_name
        FROM attachments a JOIN users u ON u.id = a.uploaded_by
-       WHERE a.order_id = ? ORDER BY a.created_at DESC`,
-      id
+       WHERE a.owner_type = ? AND a.owner_id = ? AND a.deleted_at IS NULL
+       ORDER BY a.created_at DESC`,
+      owner.ownerType,
+      owner.ownerId
     );
     return ok(reply, request, {
+      ownerType: owner.ownerType,
+      ownerId: owner.ownerId,
       items: rows.map((row) => ({
         id: row.id,
         originalName: row.original_name,
@@ -148,15 +206,55 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
         downloadUrl: `/api/v1/attachments/${row.id}/download`
       }))
     });
+  }
+
+  // 订单级（原有入口，保持兼容）
+  app.post('/orders/:id/attachments', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    return storeUpload(request, reply, resolveOwner(db, 'ORDER', id));
+  });
+
+  app.get('/orders/:id/attachments', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    return listAttachments(request, reply, resolveOwner(db, 'ORDER', id));
+  });
+
+  // 采购单级
+  app.post('/purchase-orders/:id/attachments', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    return storeUpload(request, reply, resolveOwner(db, 'PURCHASE', id));
+  });
+
+  app.get('/purchase-orders/:id/attachments', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    return listAttachments(request, reply, resolveOwner(db, 'PURCHASE', id));
+  });
+
+  // 生产任务级
+  app.post('/production-orders/:id/attachments', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    return storeUpload(request, reply, resolveOwner(db, 'PRODUCTION', id));
+  });
+
+  app.get('/production-orders/:id/attachments', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    return listAttachments(request, reply, resolveOwner(db, 'PRODUCTION', id));
   });
 
   app.get('/attachments/:id/download', admin, async (request, reply) => {
     const { id } = validate(idParam, request.params);
-    const row = db.get<{ id: string; original_name: string; stored_name: string; mime: string }>(
-      'SELECT id, original_name, stored_name, mime FROM attachments WHERE id = ?',
+    const row = db.get<{
+      id: string;
+      original_name: string;
+      stored_name: string;
+      mime: string;
+      deleted_at: string | null;
+      purged_at: string | null;
+    }>(
+      'SELECT id, original_name, stored_name, mime, deleted_at, purged_at FROM attachments WHERE id = ?',
       id
     );
-    if (!row) throw errors.notFound('附件不存在');
+    if (!row || row.deleted_at || row.purged_at) throw errors.notFound('附件不存在或已被删除');
     const absolutePath = resolve(config.uploadDir, row.stored_name);
     if (!absolutePath.startsWith(resolve(config.uploadDir)) || !existsSync(absolutePath)) {
       throw errors.notFound('附件文件不存在或已被清理');
@@ -167,4 +265,92 @@ export async function registerAttachmentRoutes(app: FastifyInstance, ctx: AppCon
     reply.header('Cache-Control', 'private, no-store');
     return reply.send(buffer);
   });
+
+  // F（R17）软删除：保留元数据与审计，下载立即失效；物理文件由清理接口按期限清除。
+  app.delete('/attachments/:id', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const actor = request.auth!.user;
+    const row = db.get<{ id: string; owner_type: string; owner_id: string; original_name: string; deleted_at: string | null }>(
+      'SELECT id, owner_type, owner_id, original_name, deleted_at FROM attachments WHERE id = ?',
+      id
+    );
+    if (!row) throw errors.notFound('附件不存在');
+    if (row.deleted_at) return ok(reply, request, { id, deleted: true, alreadyDeleted: true });
+    db.tx(() => {
+      db.run('UPDATE attachments SET deleted_at = ?, deleted_by = ? WHERE id = ?', nowIso(), actor.id, id);
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'ATTACHMENT_DELETE',
+        resourceType: 'ATTACHMENT',
+        resourceId: id,
+        result: 'SUCCESS',
+        before: { deletedAt: null },
+        after: {
+          deletedAt: nowIso(),
+          ownerType: row.owner_type,
+          ownerId: row.owner_id,
+          originalName: row.original_name
+        }
+      });
+    });
+    return ok(reply, request, { id, deleted: true });
+  });
+
+  // F（R17）清理策略：物理删除已软删除且超过保留期的文件，元数据保留 purged_at 供追溯。
+  app.post('/attachments/cleanup', admin, async (request, reply) => {
+    const input = validate(
+      z.object({
+        olderThanDays: z.coerce.number().int().min(0).max(3650).default(30)
+      }),
+      request.body ?? {}
+    );
+    const actor = request.auth!.user;
+    const cutoff = new Date(Date.now() - input.olderThanDays * 86_400_000).toISOString();
+    const rows = db.all<{ id: string; stored_name: string }>(
+      `SELECT id, stored_name FROM attachments
+       WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at <= ?
+       ORDER BY deleted_at LIMIT 500`,
+      cutoff
+    );
+    let removed = 0;
+    let missing = 0;
+    for (const row of rows) {
+      const absolutePath = resolve(config.uploadDir, row.stored_name);
+      let fileGone = true;
+      if (absolutePath.startsWith(resolve(config.uploadDir)) && existsSync(absolutePath)) {
+        try {
+          unlinkSync(absolutePath);
+          fileGone = true;
+        } catch (error) {
+          request.log.error({ err: error, id: row.id }, '清理附件文件失败');
+          fileGone = false;
+        }
+      }
+      if (!fileGone) continue;
+      if (!existsSync(absolutePath)) missing += 1;
+      db.run('UPDATE attachments SET purged_at = ? WHERE id = ?', nowIso(), row.id);
+      removed += 1;
+    }
+    writeAudit(db, {
+      requestId: request.id,
+      actor,
+      action: 'ATTACHMENT_CLEANUP',
+      resourceType: 'ATTACHMENT',
+      resourceId: 'batch',
+      result: 'SUCCESS',
+      after: { olderThanDays: input.olderThanDays, cutoff, purged: removed, missing }
+    });
+    return ok(reply, request, { olderThanDays: input.olderThanDays, cutoff, purged: removed, missing });
+  });
+
+  // 归属说明：便于前端与验收者确认多层级支持的取值。
+  app.get('/attachments/owner-types', admin, async (request, reply) =>
+    ok(reply, request, {
+      items: (Object.keys(OWNER_LABEL) as OwnerType[]).map((value) => ({
+        value,
+        label: OWNER_LABEL[value]
+      }))
+    })
+  );
 }

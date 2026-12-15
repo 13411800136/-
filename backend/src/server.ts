@@ -2,6 +2,31 @@ import { loadConfig } from './config.js';
 import { AppDatabase } from './db/database.js';
 import { assertSchemaReady } from './db/migrate.js';
 import { buildApp } from './app.js';
+import { generateDueSoonNotifications } from './modules/notifications/reminders.js';
+
+/**
+ * F（R20）：交期提醒补执行调度。
+ * 读取时也会补齐，这里额外在启动后与固定间隔运行，保证长时间不打开通知页也能产生当天提醒；
+ * dedupe_key 含业务日与订单，重复执行不会产生重复通知。
+ */
+function startReminderScheduler(
+  db: AppDatabase,
+  log: { info: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void }
+): NodeJS.Timeout {
+  const minutes = Math.max(1, Number(process.env.REMINDER_INTERVAL_MINUTES ?? 10) || 10);
+  const run = () => {
+    try {
+      generateDueSoonNotifications(db);
+    } catch (error) {
+      log.error({ err: error }, '交期提醒补执行失败');
+    }
+  };
+  run();
+  const timer = setInterval(run, minutes * 60_000);
+  timer.unref();
+  log.info({ intervalMinutes: minutes }, '交期提醒补执行调度已启动');
+  return timer;
+}
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -15,9 +40,11 @@ async function main(): Promise<void> {
   }
 
   const app = await buildApp({ db, config });
+  const reminderTimer = startReminderScheduler(db, app.log);
   const shutdown = async (signal: string) => {
     app.log.info(`收到 ${signal}，正在停止服务`);
     try {
+      clearInterval(reminderTimer);
       await app.close();
       db.close();
     } finally {

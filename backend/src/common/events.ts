@@ -64,6 +64,36 @@ export interface NotifyInput {
   resourceType: string;
   resourceId: string;
   dedupeKey: string;
+  category?: NotificationCategory;
+}
+
+export type NotificationCategory = 'BUSINESS' | 'DUE' | 'SYSTEM';
+
+const BUSINESS_EVENTS = new Set([
+  'ORDER_CREATED',
+  'PURCHASE_CREATED',
+  'ARRIVAL_RECORDED',
+  'PRODUCTION_DISPATCHED',
+  'PRODUCTION_FEEDBACK',
+  'QC_DISPATCHED',
+  'QC_RECORDED',
+  'QC_PASSED',
+  'QC_REWORKED',
+  'QC_SCRAPPED',
+  'PACKING_DISPATCHED',
+  'PACKING_RECORDED',
+  'SHIPMENT_TRIGGERED',
+  'SHIPMENT_RECORDED',
+  'ORDER_COMPLETED',
+  'EXCEPTION_REPORTED',
+  'EXCEPTION_ACKNOWLEDGED',
+  'EXCEPTION_RESOLVED'
+]);
+
+/** 通知分类：调用方可显式指定，否则按事件类型推导。 */
+export function categoryForEvent(eventType: string): NotificationCategory {
+  if (eventType === 'DUE_SOON') return 'DUE';
+  return BUSINESS_EVENTS.has(eventType) ? 'BUSINESS' : 'SYSTEM';
 }
 
 /**
@@ -75,11 +105,12 @@ export function notifyAdmins(db: AppDatabase, input: NotifyInput): void {
     "SELECT id FROM users WHERE role = 'ADMIN' AND active = 1 ORDER BY created_at"
   );
   const now = nowIso();
+  const category = input.category ?? categoryForEvent(input.eventType);
   for (const admin of admins) {
     db.run(
       `INSERT INTO notifications(id, recipient_id, event_type, title, body, resource_type, resource_id,
-                                dedupe_key, read_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                                dedupe_key, read_at, created_at, category)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
        ON CONFLICT(dedupe_key) DO NOTHING`,
       newId(),
       admin.id,
@@ -89,17 +120,19 @@ export function notifyAdmins(db: AppDatabase, input: NotifyInput): void {
       input.resourceType,
       input.resourceId,
       `${input.dedupeKey}:${admin.id}`,
-      now
+      now,
+      category
     );
   }
 }
 
 /** 通知单个用户（例如异常处理结果回给上报人）。 */
 export function notifyUser(db: AppDatabase, userId: string, input: NotifyInput): void {
+  const category = input.category ?? categoryForEvent(input.eventType);
   db.run(
     `INSERT INTO notifications(id, recipient_id, event_type, title, body, resource_type, resource_id,
-                              dedupe_key, read_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                              dedupe_key, read_at, created_at, category)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
      ON CONFLICT(dedupe_key) DO NOTHING`,
     newId(),
     userId,
@@ -109,6 +142,7 @@ export function notifyUser(db: AppDatabase, userId: string, input: NotifyInput):
     input.resourceType,
     input.resourceId,
     `${input.dedupeKey}:${userId}`,
-    nowIso()
+    nowIso(),
+    category
   );
 }

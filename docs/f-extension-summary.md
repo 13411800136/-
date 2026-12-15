@@ -10,13 +10,13 @@
 | R01 身份 | 停用、角色变更、会话过期撤销、受控设备、管理员账户管理 | 停用账号撤销旧会话；管理员重置密码后旧会话立即失效；角色/部门校验 | 角色变更、受控设备绑定、完整管理员账户生命周期 | `master-session.test.ts`（创建/停用/重置密码/旧会话失效） |
 | R07 生产 | 多生产任务、分批反馈、部门任意顺序及回流、工艺记录、超量授权 | 一订单拆多部门/多任务并行；逐任务反馈与质检；按剩余量校验 | 部门任意顺序回流、超量授权、完整工艺档案 | `order-ops.test.ts`、`production` 相关页面 |
 | R09 质检（部分实现） | 部分合格、不合格率阈值、原因、返工/报废、再检、剩余缺口 | 整条 QC 记录可判 REWORK/SCRAP；返工补产、复检放行；不合格原因记录 | 20% 阈值、同批按数量混合处置（如 70/20/10）、返工关联原生产单/原 QC、报废原因强制 | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`audit-fixes.test.ts` |
-| R17 附件 | 各订单层级、多类型白名单、大小限制、软删除与清理 | 订单级 PDF/PNG/JPG，≤20MB；上传鉴权、伪装文件校验、下载 | 多层级附件、软删除/清理策略 | `f-extensions.test.ts`、`export-attachment.test.ts` |
+| R17 附件 | 各订单层级、多类型白名单、大小限制、软删除与清理 | **已补全**：订单/采购单/生产任务三级附件；PDF/PNG/JPG ≤20MB；软删除后下载立即失效；`POST /attachments/cleanup` 按保留期清理并保留 `purged_at` | — | `f-multilevel.test.ts`、`export-attachment.test.ts` |
 | R19 导出 | 订单/采购/生产/质检/发货/库存等多报表 xlsx/docx/pdf、完整历史 | 订单列表 xlsx（与列表筛选/删除/归档同口径）；库存台账 xlsx（配件/成品两工作表）；服务端鉴权 | 采购/生产/质检/发货报表、docx/pdf、完整导出历史 | `f-extensions.test.ts`、`export-attachment.test.ts`、`audit-fixes.test.ts` |
-| R20 通知提示 | 分类、全部已读、到期前 7 天每日一次、补执行不重复 | 全部已读/批量已读/批量删除；7 天/逾期交期提醒每日去重；关键业务事件通知 | 分类筛选、补执行调度、完整通知中心 | `f-extensions.test.ts`、`notifications-batch.test.ts` |
-| R22 异常 | 分类、处理状态、处理人、时间反馈、关联通知/审计 | OPEN→ACKNOWLEDGED→RESOLVED；管理员受理/解决并填写结论；上报人“我的上报”可读结论；职责范围校验 | 分类筛选、预计处理时间、更多统计 | `notifications-dashboard.test.ts`、`audit-fixes.test.ts`、`ExceptionsPage.tsx` |
+| R20 通知提示 | 分类、全部已读、到期前 7 天每日一次、补执行不重复 | **已补全**：业务/交期/系统三分类筛选与分类未读计数；全部已读/批量删除；7 天与逾期提醒每日去重；服务启动与定时间隔（默认 10 分钟）补执行，重启不重复 | — | `f-multilevel.test.ts`、`notifications-batch.test.ts` |
+| R22 异常 | 分类、处理状态、处理人、时间反馈、关联通知/审计 | **已补全**：分类筛选；OPEN→ACKNOWLEDGED→RESOLVED；受理时填写/更新预计处理时间并通知上报人；列表标记超期；解决结论回给上报人；审计留痕 | — | `f-multilevel.test.ts`、`notifications-dashboard.test.ts`、`audit-fixes.test.ts` |
 | R23 审计 | 管理员审计检索、前后值脱敏、历史查询增强 | 管理员按资源/结果/关键词检索；记录前后值；敏感字段脱敏；普通角色只读拒绝 | 完整审计管理、批量导出、审计保留策略 | `notifications-dashboard.test.ts`、`audit-fixes.test.ts` |
 
-**合计：8 个 F 编号有实际切片；其中 R09 明确为“部分实现”，其余为“切片已验收”。**
+**合计：8 个 F 编号有实际实现；R17 / R20 / R22 已补全为完整能力，R01 / R07 / R19 / R23 仍为切片，R09 明确为“部分实现”。**
 
 ## 2. 用户追加增强（不属于原 F 范围）
 

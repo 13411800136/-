@@ -1,5 +1,35 @@
 # Changelog
 
+## F 补全第一批 — 2026-12-15（R17 / R20 / R22）
+
+按“未做项全部补完”的要求，先完成三项互不耦合的 F 能力；迁移文件 `backend/migrations/008_f_extensions.sql`。
+
+### R17 附件：多层级 + 软删除 + 清理
+
+- 附件归属新增 `owner_type/owner_id`，支持订单、采购单、生产任务三级入口（`/orders|/purchase-orders|/production-orders/:id/attachments`），三条路径共用同一套类型/魔数/大小校验。
+- 软删除：`DELETE /attachments/:id` 写入 `deleted_at/deleted_by`，列表隐藏、下载返回 404，重复删除幂等；审计记录 `ATTACHMENT_DELETE`。
+- 清理策略：`POST /attachments/cleanup`（默认 30 天，可传 `olderThanDays`）物理删除已软删文件并写 `purged_at`，元数据保留可追溯；单批最多 500 条。
+- 测试：`backend/tests/integration/f-multilevel.test.ts`（软删除/多层级/清理 3 例）。
+
+### R20 通知：分类 + 补执行调度
+
+- 通知新增 `category`（BUSINESS / DUE / SYSTEM），写入时按事件类型推导，历史数据在迁移中回填。
+- `GET /notifications?category=` 支持分类筛选，并返回 `categoryCounts`（分类未读数）；通知中心新增分类页签。
+- 补执行：服务启动即执行一次交期提醒，随后按 `REMINDER_INTERVAL_MINUTES`（默认 10 分钟，最小 1）定时执行；`dedupe_key` 含业务日与订单，重启或重复执行都不会重复产生通知。
+- 测试：分类过滤、分类计数、连续两次读取不重复（`f-multilevel.test.ts`）。
+
+### R22 异常：分类筛选 + 预计处理时间
+
+- `GET /exceptions` 支持 `status` + `category` 组合筛选；页面新增分类筛选行。
+- 受理接口支持 `etaAt`（ISO8601），写入 `eta_at`；已受理后仅更新预计时间并单独记审计 `EXCEPTION_ETA_UPDATE`；受理通知正文带上预计时间。
+- 列表返回 `etaAt` 与 `etaOverdue`，页面显示“预计处理：…（已超期）”。
+- 测试：分类过滤、ETA 写入/回显/超期标记、非法时间 400、上报人收到含预计时间的通知。
+
+### 验证
+
+- 后端测试 **87/87**（新增 5 例），前端 typecheck 通过，端到端 **5/5**。
+- 新增迁移只加列与索引，不改既有列；SQLite `ALTER TABLE ADD COLUMN` 对历史库可直接升级。
+
 ## 交付收口 — 2026-12-15（v1.18.0 最终交付）
 
 本节记录交付前最后一轮界面与工程收口，不改变业务规则、接口或数据表结构。

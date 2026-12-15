@@ -38,6 +38,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   OTHER: '其他'
 };
 
+const EXCEPTION_CATEGORIES = ['MATERIAL', 'EQUIPMENT', 'QUALITY', 'PROCESS', 'OTHER'] as const;
+
 /**
  * 现场人员只能对当前职责范围内的订单上报异常。
  * 与 /tablet/order-options 使用同一组状态边界，避免“下拉里没有、接口却能写”。
@@ -218,7 +220,8 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
   app.get('/exceptions', admin, async (request, reply) => {
     const query = validate(
       z.object({
-        status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']).optional()
+        status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']).optional(),
+        category: z.enum(EXCEPTION_CATEGORIES).optional()
       }),
       request.query
     );
@@ -230,13 +233,19 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
           : query.status === 'RESOLVED'
             ? "e.status = 'RESOLVED'"
             : null;
-    const where = statusSql ? `WHERE ${statusSql}` : '';
+    const conditions: string[] = [];
     const params: string[] = [];
+    if (statusSql) conditions.push(statusSql);
+    if (query.category) {
+      conditions.push('e.category = ?');
+      params.push(query.category);
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const rows = db.all<Record<string, unknown>>(
       `SELECT e.id, e.order_id, o.order_no, e.production_order_id, e.category, e.description, e.status,
               e.reporter_id, ru.display_name AS reporter_name,
               e.acknowledged_at, au.display_name AS acknowledged_by_name,
-              e.resolved_at, rsu.display_name AS resolved_by_name, e.resolution_note,
+              e.resolved_at, rsu.display_name AS resolved_by_name, e.resolution_note, e.eta_at,
               e.created_at
        FROM tablet_exceptions e
        JOIN orders o ON o.id = e.order_id
@@ -281,13 +290,17 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
         resolvedAt: row.resolved_at,
         resolvedByName: row.resolved_by_name,
         resolutionNote: row.resolution_note,
+        etaAt: row.eta_at ?? null,
+        etaOverdue: Boolean(row.eta_at) && String(row.eta_at) < new Date().toISOString(),
         createdAt: row.created_at
       }))
     });
   });
 
   const handleNote = z.object({
-    note: shortText(300, '处理说明').default('')
+    note: shortText(300, '处理说明').default(''),
+    // F（R22）：预计处理时间，ISO8601；传空字符串表示清除
+    etaAt: z.string().max(40).optional()
   });
 
   app.post('/exceptions/:id/acknowledge', admin, async (request, reply) => {
@@ -296,12 +309,19 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
     const input = validate(handleNote, request.body ?? {});
     const actor = request.auth!.user;
 
+    let etaAt: string | null = null;
+    if (input.etaAt !== undefined && input.etaAt !== '') {
+      const parsed = Date.parse(input.etaAt);
+      if (Number.isNaN(parsed)) throw errors.validation('预计处理时间格式不正确，应为 ISO8601 时间');
+      etaAt = new Date(parsed).toISOString();
+    }
+
     const result = runIdempotent(
       db,
       { actorId: actor.id, operation: 'exception.acknowledge', key, payload: { id, ...input } },
       () => {
-        const row = db.get<{ id: string; status: string; reporter_id: string; order_id: string }>(
-          'SELECT id, status, reporter_id, order_id FROM tablet_exceptions WHERE id = ?',
+        const row = db.get<{ id: string; status: string; reporter_id: string; order_id: string; eta_at: string | null }>(
+          'SELECT id, status, reporter_id, order_id, eta_at FROM tablet_exceptions WHERE id = ?',
           id
         );
         if (!row) throw errors.notFound('异常记录不存在');
@@ -313,9 +333,10 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
         if (!acknowledged) {
           const now = nowIso();
           db.run(
-            'UPDATE tablet_exceptions SET acknowledged_at = ?, acknowledged_by = ? WHERE id = ?',
+            'UPDATE tablet_exceptions SET acknowledged_at = ?, acknowledged_by = ?, eta_at = ? WHERE id = ?',
             now,
             actor.id,
+            etaAt,
             id
           );
           addTimeline(db, {
@@ -324,12 +345,19 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
             actor,
             resourceType: 'TABLET_EXCEPTION',
             resourceId: id,
-            payload: { note: input.note }
+            payload: { note: input.note, etaAt }
           });
+          const etaText = etaAt
+            ? ` 预计处理时间：${new Intl.DateTimeFormat('zh-CN', {
+                timeZone: 'Asia/Shanghai',
+                dateStyle: 'short',
+                timeStyle: 'short'
+              }).format(new Date(etaAt))}`
+            : '';
           notifyUser(db, row.reporter_id, {
             eventType: 'EXCEPTION_ACKNOWLEDGED',
             title: '现场异常已被受理',
-            body: `管理员 ${actor.displayName} 已开始处理你上报的异常。${input.note ? '说明：' + input.note : ''}`,
+            body: `管理员 ${actor.displayName} 已开始处理你上报的异常。${input.note ? '说明：' + input.note : ''}${etaText}`,
             resourceType: 'ORDER',
             resourceId: row.order_id,
             dedupeKey: `exception-ack:${id}`
@@ -342,10 +370,23 @@ export async function registerExceptionRoutes(app: FastifyInstance, ctx: AppCont
             resourceId: id,
             result: 'SUCCESS',
             before: { status: 'OPEN' },
-            after: { status: 'ACKNOWLEDGED', note: input.note }
+            after: { status: 'ACKNOWLEDGED', note: input.note, etaAt }
+          });
+        } else if (etaAt !== null && etaAt !== row.eta_at) {
+          // 已受理但管理员更新预计时间：只改 ETA，不改受理人与受理时间
+          db.run('UPDATE tablet_exceptions SET eta_at = ? WHERE id = ?', etaAt, id);
+          writeAudit(db, {
+            requestId: request.id,
+            actor,
+            action: 'EXCEPTION_ETA_UPDATE',
+            resourceType: 'TABLET_EXCEPTION',
+            resourceId: id,
+            result: 'SUCCESS',
+            before: { etaAt: row.eta_at },
+            after: { etaAt }
           });
         }
-        return { data: { id, status: 'ACKNOWLEDGED' }, businessId: id };
+        return { data: { id, status: 'ACKNOWLEDGED', etaAt }, businessId: id };
       }
     );
     reply.header('Idempotent-Replayed', String(result.replayed));

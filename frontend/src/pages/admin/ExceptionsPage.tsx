@@ -15,6 +15,7 @@ import {
   LoadingState,
   Modal,
   PageHeader,
+  TextInput,
   TextArea,
   useToast
 } from '../../components/ui';
@@ -25,12 +26,22 @@ interface ExceptionResponse {
 }
 
 type Filter = 'ALL' | 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+type CategoryFilter = 'ALL' | 'MATERIAL' | 'EQUIPMENT' | 'QUALITY' | 'PROCESS' | 'OTHER';
 
 const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: 'ALL', label: '全部' },
   { value: 'OPEN', label: '待处理' },
   { value: 'ACKNOWLEDGED', label: '处理中' },
   { value: 'RESOLVED', label: '已解决' }
+];
+
+const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
+  { value: 'ALL', label: '全部分类' },
+  { value: 'MATERIAL', label: '物料' },
+  { value: 'EQUIPMENT', label: '设备' },
+  { value: 'QUALITY', label: '质量' },
+  { value: 'PROCESS', label: '工艺' },
+  { value: 'OTHER', label: '其他' }
 ];
 
 const STATUS_CLASS: Record<string, string> = {
@@ -44,21 +55,30 @@ export function ExceptionsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [filter, setFilter] = useState<Filter>('ALL');
+  const [category, setCategory] = useState<CategoryFilter>('ALL');
   const [modal, setModal] = useState<{ type: 'ack' | 'resolve'; item: ExceptionItem } | null>(null);
   const [note, setNote] = useState('');
+  const [eta, setEta] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { key, renew } = useIntentKey('exception-handle-');
 
   const exceptions = useAsync<ExceptionResponse>(
-    () => api.get(`/exceptions${filter === 'ALL' ? '' : `?status=${filter}`}`),
-    [filter]
+    () => {
+      const params = new URLSearchParams();
+      if (filter !== 'ALL') params.set('status', filter);
+      if (category !== 'ALL') params.set('category', category);
+      const query = params.toString();
+      return api.get(`/exceptions${query ? `?${query}` : ''}`);
+    },
+    [filter, category]
   );
   const summary = exceptions.data?.summary ?? { OPEN: 0, ACKNOWLEDGED: 0, RESOLVED: 0 };
 
   const openModal = (type: 'ack' | 'resolve', item: ExceptionItem) => {
     setModal({ type, item });
     setNote('');
+    setEta('');
     setError(null);
   };
 
@@ -72,7 +92,12 @@ export function ExceptionsPage() {
     setError(null);
     try {
       const path = `/exceptions/${modal.item.id}/${modal.type === 'ack' ? 'acknowledge' : 'resolve'}`;
-      await api.post(path, { note: note.trim() }, `${key}-${modal.item.id}-${modal.type}`);
+      const body: Record<string, unknown> = { note: note.trim() };
+      if (modal.type === 'ack' && eta) {
+        // datetime-local 的值按北京时间解释，转成 UTC ISO 再提交
+        body.etaAt = new Date(`${eta}:00+08:00`).toISOString();
+      }
+      await api.post(path, body, `${key}-${modal.item.id}-${modal.type}`);
       toast.success(
         modal.type === 'ack' ? '已开始处理' : '异常已解决',
         modal.type === 'ack' ? '上报人可在“我的上报”看到受理状态与说明' : '处理结论已回给上报人，可在“我的上报”查看'
@@ -123,6 +148,19 @@ export function ExceptionsPage() {
         ))}
       </div>
 
+      <div className="exception-toolbar">
+        {CATEGORY_FILTERS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={category === option.value ? 'filter-chip filter-chip-active' : 'filter-chip'}
+            onClick={() => setCategory(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
       {exceptions.loading && !exceptions.data ? (
         <LoadingState rows={5} />
       ) : exceptions.error && !exceptions.data ? (
@@ -150,6 +188,12 @@ export function ExceptionsPage() {
               {exception.acknowledgedAt ? (
                 <p className="exception-meta">
                   受理：{exception.acknowledgedByName ?? '管理员'} · {fmtDateTime(exception.acknowledgedAt)}
+                </p>
+              ) : null}
+              {exception.etaAt ? (
+                <p className={exception.etaOverdue ? 'exception-meta exception-eta overdue' : 'exception-meta exception-eta'}>
+                  预计处理：{fmtDateTime(exception.etaAt)}
+                  {exception.etaOverdue ? '（已超期）' : ''}
                 </p>
               ) : null}
               {exception.resolutionNote ? (
@@ -215,6 +259,15 @@ export function ExceptionsPage() {
               maxLength={300}
             />
           </Field>
+          {modal?.type === 'ack' ? (
+            <Field label="预计处理时间（可选）" hint="会随受理通知发给上报人；留空表示暂不承诺时间">
+              <TextInput
+                type="datetime-local"
+                value={eta}
+                onChange={(event) => setEta(event.target.value)}
+              />
+            </Field>
+          ) : null}
         </div>
       </Modal>
     </div>

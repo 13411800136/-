@@ -33,12 +33,22 @@ export function NotificationsPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [category, setCategory] = useState<'ALL' | 'BUSINESS' | 'DUE' | 'SYSTEM'>('ALL');
   const [selected, setSelected] = useState<string[]>([]);
   const [batching, setBatching] = useState(false);
   const { key: batchKey, renew: renewBatchKey } = useIntentKey('notifications-batch-');
-  const notifications = useAsync<{ items: NotificationItem[]; unreadCount: number }>(
-    () => api.get(`/notifications?unreadOnly=${filter === 'unread' ? '1' : '0'}`),
-    [filter]
+  const notifications = useAsync<{
+    items: NotificationItem[];
+    unreadCount: number;
+    categoryCounts: Array<{ category: string; count: number }>;
+  }>(
+    () =>
+      api.get(
+        `/notifications?unreadOnly=${filter === 'unread' ? '1' : '0'}${
+          category === 'ALL' ? '' : `&category=${category}`
+        }`
+      ),
+    [filter, category]
   );
 
   const notifyShell = () => window.dispatchEvent(new Event('notifications:changed'));
@@ -165,6 +175,35 @@ export function NotificationsPage() {
         <span className="unread-summary">
           <Circle size={9} fill="currentColor" /> 未读 {notifications.data?.unreadCount ?? 0} 条
         </span>
+      </div>
+
+      <div className="notification-toolbar notification-category-bar">
+        <Tabs
+          items={[
+            { value: 'ALL', label: '全部分类' },
+            {
+              value: 'BUSINESS',
+              label: '业务',
+              count: notifications.data?.categoryCounts?.find((row) => row.category === 'BUSINESS')?.count
+            },
+            {
+              value: 'DUE',
+              label: '交期',
+              count: notifications.data?.categoryCounts?.find((row) => row.category === 'DUE')?.count
+            },
+            {
+              value: 'SYSTEM',
+              label: '系统',
+              count: notifications.data?.categoryCounts?.find((row) => row.category === 'SYSTEM')?.count
+            }
+          ]}
+          value={category}
+          onChange={(value) => {
+            setCategory(value as 'ALL' | 'BUSINESS' | 'DUE' | 'SYSTEM');
+            setSelected([]);
+          }}
+        />
+        <span className="unread-summary">分类计数为该分类未读数</span>
       </div>
 
       {selected.length > 0 ? (

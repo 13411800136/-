@@ -16,6 +16,7 @@ import {
   Send,
   ShieldCheck,
   ShoppingCart,
+  Trash2,
   Truck,
   Upload
 } from 'lucide-react';
@@ -238,6 +239,17 @@ export function AttachmentPanel({
     }
   };
 
+  const remove = async (attachment: Attachment) => {
+    if (!window.confirm(`删除附件「${attachment.originalName}」？删除后下载立即失效，元数据保留供审计。`)) return;
+    try {
+      await api.delete(`/attachments/${attachment.id}`);
+      toast.success('附件已删除', `${attachment.originalName} 已从列表移除`);
+      onChanged();
+    } catch (reason) {
+      toast.error('删除失败', errorMessage(reason));
+    }
+  };
+
   return (
     <div className="attachment-panel">
       <SectionTitle
@@ -280,6 +292,15 @@ export function AttachmentPanel({
               </div>
               <button type="button" className="icon-button" onClick={() => void download(attachment)} aria-label="下载附件">
                 <Download size={16} />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => void remove(attachment)}
+                aria-label="删除附件"
+                title="删除附件（软删除，可在审计中追溯）"
+              >
+                <Trash2 size={16} />
               </button>
             </li>
           ))}
