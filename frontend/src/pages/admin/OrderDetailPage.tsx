@@ -587,7 +587,7 @@ export function OrderDetailPage() {
                         ? '全部 PASS 已放行'
                         : qc.some((record) => record.decision === 'REWORK' || record.decision === 'SCRAP')
                           ? '不合格已处置，待补产复检'
-                          : `${qc.filter((record) => record.decision === null).length} 条待处置`}
+                          : `${qc.filter((record) => record.decision === null && !record.mixedDisposition).length} 条待处置`}
                     </strong>
                   </div>
                 </div>
@@ -595,7 +595,10 @@ export function OrderDetailPage() {
                   <Alert tone="success" title="质检已放行">
                     共 {qc.length} 条任务质检已确认，放行 {qc.reduce((sum, record) => sum + record.qualifiedQty, 0)} 件。
                   </Alert>
-                ) : qc.some((record) => record.decision === 'REWORK' || record.decision === 'SCRAP') ? (
+                ) : qc.some(
+                    (record) =>
+                      record.decision === 'REWORK' || record.decision === 'SCRAP' || record.mixedDisposition
+                  ) ? (
                   <Alert tone="danger" title="存在不合格品，已退回生产">
                     报废{' '}
                     {qc.filter((record) => record.decision === 'SCRAP').reduce((sum, record) => sum + record.unqualifiedQty, 0)}{' '}
@@ -618,16 +621,19 @@ export function OrderDetailPage() {
                           <ShieldCheck size={14} />
                         </span>
                         <div>
-                          <strong>
-                            检验 {record.inspectedQty} · 合格 {record.qualifiedQty} ·{' '}
-                            {record.decision === 'PASS'
+                        <strong>
+                          检验 {record.inspectedQty} · 合格 {record.qualifiedQty} ·{' '}
+                          {record.mixedDisposition
+                            ? `混合处置（返工 ${record.reworkQty ?? 0} / 报废 ${record.scrapQty ?? 0}）`
+                            : record.decision === 'PASS'
                               ? 'PASS'
                               : record.decision === 'REWORK'
                                 ? '返工'
                                 : record.decision === 'SCRAP'
                                   ? '报废'
                                   : '待处置'}
-                          </strong>
+                          {record.thresholdExceeded ? ' · 不合格率>20%' : ''}
+                        </strong>
                           <span>
                             {record.inspectorName} · {fmtDateTime(record.createdAt)}
                             {record.decidedByName ? ` · ${record.decidedByName} 放行` : ''}

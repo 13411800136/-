@@ -38,7 +38,7 @@ interface PackingQueueRow {
 
 function releasedQty(db: AppContext['db'], orderId: string): number {
   return getQcRecords(db, orderId)
-    .filter((record) => record.decision !== null)
+      .filter((record) => record.decision !== null || record.mixed_disposition === 1)
     .reduce((sum, record) => sum + record.qualified_qty, 0);
 }
 
@@ -95,7 +95,7 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
       `SELECT o.id AS order_id,
               (SELECT COALESCE(SUM(q.qualified_qty), 0) FROM qc_records q
                  JOIN production_orders p ON p.id = q.production_order_id
-                WHERE p.order_id = o.id AND q.decision IS NOT NULL) AS released,
+       WHERE p.order_id = o.id AND (q.decision IS NOT NULL OR q.mixed_disposition = 1)) AS released,
               (SELECT COALESCE(SUM(pr.quantity), 0) FROM packing_records pr WHERE pr.order_id = o.id) AS packed
        FROM orders o
        WHERE o.status = 'QC_DONE' AND o.cancelled_at IS NULL AND o.deleted_at IS NULL`
@@ -128,7 +128,7 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
       `SELECT o.id AS order_id, o.order_no, oi.product_name, oi.spec, oi.quantity AS ordered_qty, o.due_date,
               COALESCE((SELECT SUM(q.qualified_qty) FROM qc_records q
                         JOIN production_orders p ON p.id = q.production_order_id
-                        WHERE p.order_id = o.id AND q.decision IS NOT NULL), 0) AS released_qty,
+       WHERE p.order_id = o.id AND (q.decision IS NOT NULL OR q.mixed_disposition = 1)), 0) AS released_qty,
               COALESCE((SELECT SUM(r.quantity) FROM packing_records r WHERE r.order_id = o.id), 0) AS packed_qty
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id

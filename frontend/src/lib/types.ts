@@ -219,6 +219,10 @@ export interface OrderDetail {
     inspectedQty: number;
     qualifiedQty: number;
     unqualifiedQty: number;
+    reworkQty?: number | null;
+    scrapQty?: number | null;
+    mixedDisposition?: boolean;
+    thresholdExceeded?: boolean;
     inspectorName: string;
     decision: 'PASS' | 'REWORK' | 'SCRAP' | null;
     decidedByName: string | null;

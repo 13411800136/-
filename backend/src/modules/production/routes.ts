@@ -50,6 +50,28 @@ const visibilitySchema = z.object({
   priceVisible: z.boolean()
 });
 
+/** F（R07）超量授权：管理员为该任务追加可反馈上限。 */
+const overrunSchema = z.object({
+  extraQuantity: positiveInt,
+  reason: requiredText(200, '超量原因')
+});
+
+/** F（R07）工艺档案：记录工序参数。 */
+const processRecordSchema = z.object({
+  processName: requiredText(50, '工序名称'),
+  parameters: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
+  note: shortText(200, '备注').default('')
+});
+
+/** F（R07）任意顺序回流：把已完成/不合格数量重新下发到指定部门。 */
+const reflowSchema = z.object({
+  departmentId: z.string().min(1, '请选择回流部门'),
+  quantity: positiveInt,
+  processName: requiredText(50, '工艺名称'),
+  reason: requiredText(200, '回流原因'),
+  dueDate: dateInput
+});
+
 interface TaskRow extends ProductionRow {
   order_no: string;
   order_status: string;
@@ -58,6 +80,9 @@ interface TaskRow extends ProductionRow {
   product_spec: string;
   order_quantity: number;
   produced_qty: number;
+  overrun_authorized_by: string | null;
+  overrun_extra: number;
+  overrun_reason: string;
 }
 
 function loadTask(db: AppContext['db'], taskId: string): TaskRow {
@@ -147,10 +172,13 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
         );
         // 质检判定的不合格（返工/报废）需要等量补产，因此可分配上限 = 订单量 + 已判不合格量
         const rejected = db.get<{ qty: number | null }>(
-          `SELECT COALESCE(SUM(q.unqualified_qty), 0) AS qty
+          `SELECT COALESCE(SUM(CASE WHEN q.mixed_disposition = 1
+                                    THEN COALESCE(q.rework_qty, 0) + COALESCE(q.scrap_qty, 0)
+                                    WHEN q.decision IN ('REWORK', 'SCRAP') THEN q.unqualified_qty
+                                    ELSE 0 END), 0) AS qty
            FROM qc_records q
            JOIN production_orders p ON p.id = q.production_order_id
-           WHERE p.order_id = ? AND q.decision IN ('REWORK', 'SCRAP')`,
+           WHERE p.order_id = ?`,
           orderId
         );
         const capacity = item.quantity + (rejected?.qty ?? 0);
@@ -330,7 +358,8 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
               (SELECT COALESCE(SUM(p.quantity), 0) FROM production_orders p WHERE p.order_id = o.id) AS assigned,
               (SELECT COALESCE(SUM(q.unqualified_qty), 0) FROM qc_records q
                  JOIN production_orders p2 ON p2.id = q.production_order_id
-                WHERE p2.order_id = o.id AND q.decision IN ('REWORK', 'SCRAP')) AS rejected
+           WHERE p2.order_id = o.id
+             AND (q.decision IN ('REWORK', 'SCRAP') OR q.mixed_disposition = 1)) AS rejected
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id
        JOIN purchase_orders po ON po.order_id = o.id
@@ -451,11 +480,22 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
         }
         const next = task.produced_qty + input.quantity;
         if (next > task.quantity) {
-          throw errors.quantity('生产反馈超过任务数量', {
-            taskQuantity: task.quantity,
-            produced: task.produced_qty,
-            remaining: task.quantity - task.produced_qty
-          });
+          const limit = task.quantity + (task.overrun_extra ?? 0);
+          const authorized = Boolean(task.overrun_authorized_by) && next <= limit;
+          if (!authorized) {
+            throw errors.quantity(
+              task.overrun_authorized_by
+                ? `生产反馈超过已授权上限（任务 ${task.quantity} + 超量 ${task.overrun_extra}）`
+                : '生产反馈超过任务数量；如确需超量，请管理员先授权',
+              {
+                taskQuantity: task.quantity,
+                produced: task.produced_qty,
+                remaining: task.quantity - task.produced_qty,
+                overrunAuthorized: Boolean(task.overrun_authorized_by),
+                overrunLimit: limit
+              }
+            );
+          }
         }
         const feedbackId = newId();
         const now = nowIso();
@@ -528,5 +568,205 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
         priceVisible: production.price_visible === 1
       }))
     });
+  });
+
+  // F（R07）超量授权：管理员为任务追加可反馈上限，现场反馈超过计划量时校验该授权。
+  app.post('/production-orders/:id/overrun-authorize', admin, async (request, reply) => {
+    const { id: taskId } = validate(idParam, request.params);
+    const input = validate(overrunSchema, request.body);
+    const actor = request.auth!.user;
+    const task = loadTask(db, taskId);
+    assertOrderActive(getOrderOrThrow(db, task.order_id));
+    if (task.produced_qty > task.quantity) {
+      throw errors.invalidState('任务已超量完成，无需再次授权');
+    }
+    const now = nowIso();
+    const extra = (task.overrun_extra ?? 0) + input.extraQuantity;
+    db.run(
+      `UPDATE production_orders
+       SET overrun_authorized_by = ?, overrun_extra = ?, overrun_reason = ?
+       WHERE id = ?`,
+      actor.id,
+      extra,
+      input.reason,
+      taskId
+    );
+    addTimeline(db, {
+      orderId: task.order_id,
+      eventType: 'PRODUCTION_OVERRUN_AUTHORIZED',
+      actor,
+      resourceType: 'PRODUCTION_ORDER',
+      resourceId: taskId,
+      quantity: input.extraQuantity,
+      payload: { taskQuantity: task.quantity, extra, reason: input.reason }
+    });
+    writeAudit(db, {
+      requestId: request.id,
+      actor,
+      action: 'PRODUCTION_OVERRUN_AUTHORIZE',
+      resourceType: 'PRODUCTION_ORDER',
+      resourceId: taskId,
+      result: 'SUCCESS',
+      before: { overrunExtra: task.overrun_extra ?? 0 },
+      after: { overrunExtra: extra, reason: input.reason }
+    });
+    return ok(reply, request, { id: taskId, overrunExtra: extra, limit: task.quantity + extra });
+  });
+
+  // F（R07）工艺档案：工序参数留档，可按任务回溯。
+  app.post('/production-orders/:id/process-records', productionFeedback, async (request, reply) => {
+    const { id: taskId } = validate(idParam, request.params);
+    const input = validate(processRecordSchema, request.body);
+    const actor = request.auth!.user;
+    const task = loadTask(db, taskId);
+    if (actor.role !== 'ADMIN' && task.department_id !== actor.departmentId) {
+      throw errors.notFoundOrForbidden('任务不存在或不属于当前部门');
+    }
+    const id = newId();
+    const now = nowIso();
+    db.run(
+      `INSERT INTO process_records(id, production_order_id, process_name, parameters_json, operator_id, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      taskId,
+      input.processName,
+      JSON.stringify(input.parameters),
+      actor.id,
+      input.note,
+      now
+    );
+    addTimeline(db, {
+      orderId: task.order_id,
+      eventType: 'PROCESS_RECORDED',
+      actor,
+      resourceType: 'PROCESS_RECORD',
+      resourceId: id,
+      payload: { processName: input.processName, parameters: input.parameters }
+    });
+    writeAudit(db, {
+      requestId: request.id,
+      actor,
+      action: 'PROCESS_RECORD_CREATE',
+      resourceType: 'PROCESS_RECORD',
+      resourceId: id,
+      result: 'SUCCESS',
+      after: { taskId, processName: input.processName, parameters: input.parameters }
+    });
+    return ok(reply, request, { id, taskId, processName: input.processName, createdAt: now }, 201);
+  });
+
+  app.get('/production-orders/:id/process-records', productionFeedback, async (request, reply) => {
+    const { id: taskId } = validate(idParam, request.params);
+    const task = loadTask(db, taskId);
+    const actor = request.auth!.user;
+    if (actor.role !== 'ADMIN' && task.department_id !== actor.departmentId) {
+      throw errors.notFoundOrForbidden('任务不存在或不属于当前部门');
+    }
+    const rows = db.all<{
+      id: string;
+      process_name: string;
+      parameters_json: string | null;
+      operator_name: string;
+      note: string;
+      created_at: string;
+    }>(
+      `SELECT r.id, r.process_name, r.parameters_json, u.display_name AS operator_name, r.note, r.created_at
+       FROM process_records r JOIN users u ON u.id = r.operator_id
+       WHERE r.production_order_id = ? ORDER BY r.created_at DESC`,
+      taskId
+    );
+    return ok(reply, request, {
+      items: rows.map((row) => ({
+        id: row.id,
+        processName: row.process_name,
+        parameters: row.parameters_json ? (JSON.parse(row.parameters_json) as unknown) : {},
+        operatorName: row.operator_name,
+        note: row.note,
+        createdAt: row.created_at
+      }))
+    });
+  });
+
+  // F（R07）任意顺序回流：把数量重新下发到任意部门，不占订单剩余额度。
+  app.post('/orders/:id/reflow-production', productionDispatch, async (request, reply) => {
+    const { id: orderId } = validate(idParam, request.params);
+    const key = requireIdempotencyKey(request);
+    const input = validate(reflowSchema, request.body);
+    const actor = request.auth!.user;
+
+    const result = runIdempotent(
+      db,
+      { actorId: actor.id, operation: 'production.reflow', key, payload: { orderId, ...input } },
+      () => {
+        const order = getOrderOrThrow(db, orderId);
+        assertOrderActive(order);
+        if (actor.role !== 'ADMIN' && actor.departmentId !== input.departmentId) {
+          throw errors.forbidden('现场角色只能向本部门回流');
+        }
+        if (!['IN_PRODUCTION', 'PENDING_QC', 'QC_DONE'].includes(order.status)) {
+          throw errors.invalidState('只有生产/质检阶段的订单可以回流');
+        }
+        const department = db.get<{ id: string; category: string; active: number }>(
+          'SELECT id, category, active FROM departments WHERE id = ?',
+          input.departmentId
+        );
+        if (!department || department.active !== 1 || department.category !== 'PRODUCTION') {
+          throw errors.validation('回流部门不存在、已停用或不是生产部门', [
+            { path: 'departmentId', message: '请选择启用的生产部门' }
+          ]);
+        }
+        const item = getSingleItemOrThrow(db, orderId);
+        const taskId = newId();
+        const now = nowIso();
+        db.run(
+          `INSERT INTO production_orders(id, order_id, order_item_id, department_id, assignee_id,
+                                         process_name, quantity, unit_price_cents, price_visible,
+                                         due_date, created_by, created_at, is_reflow, reflow_reason)
+           VALUES (?, ?, ?, ?, NULL, ?, ?, 0, 0, ?, ?, ?, 1, ?)`,
+          taskId,
+          orderId,
+          item.id,
+          input.departmentId,
+          input.processName,
+          input.quantity,
+          input.dueDate,
+          actor.id,
+          now,
+          input.reason
+        );
+        if (order.status !== 'IN_PRODUCTION') {
+          db.run('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?', 'IN_PRODUCTION', now, orderId);
+        }
+        addTimeline(db, {
+          orderId,
+          eventType: 'PRODUCTION_REFLOW',
+          actor,
+          resourceType: 'PRODUCTION_ORDER',
+          resourceId: taskId,
+          quantity: input.quantity,
+          payload: { departmentId: input.departmentId, reason: input.reason, processName: input.processName }
+        });
+        notifyAdmins(db, {
+          eventType: 'PRODUCTION_REFLOW',
+          title: '生产任务已回流',
+          body: `${order.order_no}：${input.quantity} 件回流至 ${input.processName}，原因：${input.reason}`,
+          resourceType: 'ORDER',
+          resourceId: orderId,
+          dedupeKey: `reflow:${taskId}`
+        });
+        writeAudit(db, {
+          requestId: request.id,
+          actor,
+          action: 'PRODUCTION_REFLOW',
+          resourceType: 'PRODUCTION_ORDER',
+          resourceId: taskId,
+          result: 'SUCCESS',
+          after: { orderId, departmentId: input.departmentId, quantity: input.quantity, reason: input.reason }
+        });
+        return { data: { id: taskId, orderId, quantity: input.quantity, isReflow: true }, status: 201, businessId: taskId };
+      }
+    );
+    reply.header('Idempotent-Replayed', String(result.replayed));
+    return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
 }

@@ -1,0 +1,239 @@
+﻿import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import ExcelJS from 'exceljs';
+import PDFDocument from 'pdfkit';
+import {
+  AlignmentType,
+  Document,
+  HeadingLevel,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType
+} from 'docx';
+
+/**
+ * F（R19）报表导出：采购 / 生产 / 质检 / 发货，支持 xlsx、docx、pdf。
+ * 三种格式共用同一份列定义与数据，保证口径一致。
+ */
+
+export interface ReportColumn {
+  header: string;
+  key: string;
+  width?: number;
+}
+
+export interface ReportRow {
+  [key: string]: string | number | undefined;
+}
+
+export interface ReportSpec {
+  key: string;
+  title: string;
+  columns: ReportColumn[];
+  rows: ReportRow[];
+}
+
+export type ExportFormat = 'xlsx' | 'docx' | 'pdf';
+
+export function isExportFormat(value: string): value is ExportFormat {
+  return value === 'xlsx' || value === 'docx' || value === 'pdf';
+}
+
+/** 生成 PDF 需要中文字体；优先使用 Windows 自带黑体，缺失时返回 null 由调用方给出明确错误。 */
+export function resolveCjkFont(): string | null {
+  const windir = process.env.WINDIR ?? 'C:\\Windows';
+  const candidates = ['simhei.ttf', 'msyh.ttc', 'simsun.ttc', 'Deng.ttf'];
+  for (const name of candidates) {
+    const absolute = join(windir, 'Fonts', name);
+    if (existsSync(absolute)) return absolute;
+  }
+  return null;
+}
+
+function cellText(value: string | number | undefined | null): string {
+  if (value === undefined || value === null) return '';
+  return String(value);
+}
+
+export async function buildXlsx(spec: ReportSpec): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = '厂序 FactoryFlow';
+  workbook.created = new Date();
+  const sheet = workbook.addWorksheet(spec.title.slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] });
+  sheet.columns = spec.columns.map((column) => ({
+    header: column.header,
+    key: column.key,
+    width: column.width ?? Math.max(12, column.header.length * 2 + 4)
+  }));
+  for (const row of spec.rows) {
+    const record: Record<string, string | number> = {};
+    for (const column of spec.columns) record[column.key] = row[column.key] ?? '';
+    sheet.addRow(record);
+  }
+  sheet.getRow(1).font = { bold: true };
+  const buffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(buffer);
+}
+
+export async function buildDocx(spec: ReportSpec): Promise<Buffer> {
+  const headerRow = new TableRow({
+    tableHeader: true,
+    children: spec.columns.map(
+      (column) =>
+        new TableCell({
+          width: { size: column.width ? column.width * 60 : 1200, type: WidthType.DXA },
+          children: [new Paragraph({ children: [new TextRun({ text: column.header, bold: true, size: 18 })] })]
+        })
+    )
+  });
+  const bodyRows = spec.rows.map(
+    (row) =>
+      new TableRow({
+        children: spec.columns.map(
+          (column) =>
+            new TableCell({
+              children: [new Paragraph({ children: [new TextRun({ text: cellText(row[column.key]), size: 18 })] })]
+            })
+        )
+      })
+  );
+  const document = new Document({
+    creator: '厂序 FactoryFlow',
+    title: spec.title,
+    sections: [
+      {
+        properties: {},
+        children: [
+          new Paragraph({ text: spec.title, heading: HeadingLevel.HEADING_1 }),
+          new Paragraph({
+            children: [
+              new TextRun({
+                text: `导出时间：${new Intl.DateTimeFormat('zh-CN', {
+                  timeZone: 'Asia/Shanghai',
+                  dateStyle: 'medium',
+                  timeStyle: 'short'
+                }).format(new Date())}　共 ${spec.rows.length} 行`,
+                size: 18,
+                color: '666666'
+              })
+            ],
+            alignment: AlignmentType.LEFT
+          }),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [headerRow, ...bodyRows] })
+        ]
+      }
+    ]
+  });
+  const buffer = await Packer.toBuffer(document);
+  return Buffer.from(buffer);
+}
+
+export async function buildPdf(spec: ReportSpec): Promise<Buffer> {
+  const fontPath = resolveCjkFont();
+  if (!fontPath) throw new Error('NO_CJK_FONT');
+  const margin = 28;
+  const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin, bufferPages: true });
+  const chunks: Buffer[] = [];
+  doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+  doc.registerFont('cn', fontPath);
+  doc.font('cn');
+
+  const pageWidth = doc.page.width - margin * 2;
+  const weightSum = spec.columns.reduce((sum, column) => sum + (column.width ?? 12), 0);
+  const widths = spec.columns.map((column) => ((column.width ?? 12) / weightSum) * pageWidth);
+  const rowHeight = 16;
+  const fontSize = spec.columns.length > 8 ? 7 : 8;
+
+  const drawHeader = () => {
+    let x = margin;
+    for (let index = 0; index < spec.columns.length; index += 1) {
+      const columnWidth = widths[index] ?? 0;
+      doc.rect(x, doc.y, columnWidth, rowHeight).strokeColor('#cccccc').stroke();
+      doc
+        .fontSize(fontSize)
+        .fillColor('#222222')
+        .text(spec.columns[index]!.header, x + 2, doc.y + 4, {
+          width: columnWidth - 4,
+          align: 'left',
+          ellipsis: true,
+          lineBreak: false
+        });
+      x += columnWidth;
+    }
+    doc.y += rowHeight;
+  };
+
+  doc.fontSize(16).fillColor('#111111').text(spec.title, margin, doc.y, { width: pageWidth });
+  doc
+    .fontSize(8)
+    .fillColor('#666666')
+    .text(
+      `导出时间：${new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      }).format(new Date())}　共 ${spec.rows.length} 行`,
+      margin,
+      doc.y + 2,
+      { width: pageWidth }
+    );
+  doc.y += 10;
+  drawHeader();
+
+  for (const row of spec.rows) {
+    if (doc.y + rowHeight > doc.page.height - margin - 12) {
+      doc.addPage();
+      drawHeader();
+    }
+    let x = margin;
+    for (let index = 0; index < spec.columns.length; index += 1) {
+      const columnWidth = widths[index] ?? 0;
+      doc.rect(x, doc.y, columnWidth, rowHeight).strokeColor('#e5e5e5').stroke();
+      doc
+        .fontSize(fontSize)
+        .fillColor('#333333')
+        .text(cellText(row[spec.columns[index]!.key]), x + 2, doc.y + 4, {
+          width: columnWidth - 4,
+          align: 'left',
+          ellipsis: true,
+          lineBreak: false
+        });
+      x += columnWidth;
+    }
+    doc.y += rowHeight;
+  }
+
+  const range = doc.bufferedPageRange();
+  for (let index = 0; index < range.count; index += 1) {
+    doc.switchToPage(range.start + index);
+    doc
+      .fontSize(7)
+      .fillColor('#888888')
+      .text(`第 ${index + 1} / ${range.count} 页`, margin, doc.page.height - margin - 8, {
+        width: pageWidth,
+        align: 'right'
+      });
+  }
+
+  const finished = new Promise<void>((resolve) => doc.on('end', () => resolve()));
+  doc.end();
+  await finished;
+  return Buffer.concat(chunks);
+}
+
+export async function buildExport(spec: ReportSpec, format: ExportFormat): Promise<Buffer> {
+  if (format === 'xlsx') return buildXlsx(spec);
+  if (format === 'docx') return buildDocx(spec);
+  return buildPdf(spec);
+}
+
+export const EXPORT_CONTENT_TYPES: Record<ExportFormat, string> = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pdf: 'application/pdf'
+};
+

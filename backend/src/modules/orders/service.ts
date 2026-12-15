@@ -129,6 +129,11 @@ export interface QcRow {
   inspected_qty: number;
   qualified_qty: number;
   unqualified_qty: number;
+  /** 混合处置时不合格部分的拆分；整条模式为 null */
+  rework_qty?: number | null;
+  scrap_qty?: number | null;
+  mixed_disposition?: number;
+  threshold_exceeded?: number;
   inspector_id: string;
   inspector_name: string;
   decision: 'PASS' | 'REWORK' | 'SCRAP' | null;
@@ -313,7 +318,7 @@ export function getQuantityState(db: AppDatabase, order: OrderRow): QuantityStat
     qualified: qcs.reduce((sum, record) => sum + record.qualified_qty, 0),
     // 合格品在处置后即可用；返工/报废只作用于不合格部分，不吞掉已合格数量
     released: qcs
-      .filter((record) => record.decision !== null)
+      .filter((record) => record.decision !== null || record.mixed_disposition === 1)
       .reduce((sum, record) => sum + record.qualified_qty, 0),
     packed: packings.reduce((sum, packing) => sum + packing.quantity, 0),
     shipped: shipments.reduce((sum, shipment) => sum + shipment.quantity, 0)
@@ -370,10 +375,13 @@ export function buildOperationSummary(db: AppDatabase, order: OrderRow): Operati
   const canCancel =
     status === 'PENDING_PURCHASE' && !purchase && !order.cancelled_at && withinCancelWindow;
   const rejectedRow = db.get<{ qty: number | null }>(
-    `SELECT COALESCE(SUM(q.unqualified_qty), 0) AS qty
+    `SELECT COALESCE(SUM(CASE WHEN q.mixed_disposition = 1
+                              THEN COALESCE(q.rework_qty, 0) + COALESCE(q.scrap_qty, 0)
+                              WHEN q.decision IN ('REWORK', 'SCRAP') THEN q.unqualified_qty
+                              ELSE 0 END), 0) AS qty
      FROM qc_records q
      JOIN production_orders p ON p.id = q.production_order_id
-     WHERE p.order_id = ? AND q.decision IN ('REWORK', 'SCRAP')`,
+     WHERE p.order_id = ?`,
     order.id
   );
   const productionCapacity = item.quantity + (rejectedRow?.qty ?? 0);
@@ -396,7 +404,7 @@ export function buildOperationSummary(db: AppDatabase, order: OrderRow): Operati
       productions.length > 0 &&
       productions.every((production) => production.producedQty >= production.quantity) &&
       state.produced >= state.ordered &&
-      qcs.every((qc) => qc.decision !== null)
+      qcs.every((qc) => qc.decision !== null || qc.mixed_disposition === 1)
     ) {
       allowed.push('DISPATCH_QC');
     }
@@ -406,7 +414,7 @@ export function buildOperationSummary(db: AppDatabase, order: OrderRow): Operati
       (production) => !qcs.some((qc) => qc.production_order_id === production.id)
     );
     if (missingQc) allowed.push('RECORD_QC');
-    else if (qcs.some((qc) => qc.decision === null)) allowed.push('DECIDE_QC');
+    else if (qcs.some((qc) => qc.decision === null && qc.mixed_disposition !== 1)) allowed.push('DECIDE_QC');
   }
   if (status === 'QC_DONE') {
     if (state.released > state.packed) allowed.push('DISPATCH_PACKING');

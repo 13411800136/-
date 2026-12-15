@@ -1,5 +1,36 @@
 # Changelog
 
+## F 补全第三批 — 2026-12-15（R19 / R09 / R07）
+
+### R19 多报表与 docx/pdf
+
+- 新增采购、生产、质检、发货四张报表：`GET /exports/{purchases|production|qc|shipments}?format=xlsx|docx|pdf`。
+- 新增 `modules/exports/reports.ts`：同一份列定义与数据驱动 xlsx（ExcelJS）、docx（docx）、pdf（PDFKit）三种格式，PDF 使用系统黑体嵌入，缺字体时给出明确错误。
+- 导出历史 `/exports/history` 现在返回 `report`、`format`、`detail`（行数），并记录操作者与时间。
+- PDF 为 A4 横向、自动分页并带页码；非法格式返回 400。
+
+### R09 质检混合处置（兼容整条模式）
+
+- 迁移 `009_qc_mixed.sql`：qc_records 增加 `rework_qty/scrap_qty/mixed_disposition/threshold_exceeded`，production_orders 增加 `source_qc_id/source_production_order_id`。
+- 保留原有整条 PASS/REWORK/SCRAP 流程不变；新增 `POST /qc-records/:id/mixed-disposition`：按数量拆分返工与报废，合格部分直接放行。
+- 数量守恒校验（返工 + 报废 = 不合格数）；混合处置不写 `decision`，通过 `mixed_disposition` 参与放行量、待处置判断与订单状态推进。
+- 不合格率超过 20% 时记录 `threshold_exceeded` 并向管理员发送升级提醒。
+- 返工数量自动生成返工生产任务，关联 `source_qc_id` 与原生产任务；返工完成后可再次送检。
+- 订单详情质检卡片显示“混合处置（返工 X / 报废 Y）”与阈值标记；处置弹窗新增“MIXED · 按数量拆分”及两个数量输入。
+
+### R07 生产：超量授权、任意顺序回流、工艺档案
+
+- 迁移 `010_production_extensions.sql`：production_orders 增加超量授权与回流字段，新增 `process_records` 表。
+- `POST /production-orders/:id/overrun-authorize`：管理员设置超量上限与原因；反馈超过任务数量时只有授权且不超过上限才允许，否则明确拒绝。
+- `POST /orders/:id/reflow-production`：允许把数量回流到任意生产部门，记录原因、写时间线与审计，并自动把订单拉回生产中。
+- `POST|GET /production-orders/:id/process-records`：工序参数（JSON）与操作人留档，现场角色仅限本部门。
+
+### 验证
+
+- 后端 **105/105**（新增 6 例：`f-reports` 6、`f-qc-mixed` 3、`f-production-ext` 3，含此前批次共 105）。
+- 前端 typecheck 通过，构建通过，端到端 **5/5**。
+- 说明：R07 的三项能力当前为接口层实现，尚未补管理端按钮（超量授权、回流、工艺档案查看）；R19 的报表入口也尚未加到页面。
+
 ## F 补全第二批 — 2026-12-15（R01 / R23）
 
 ### R01 身份与账户生命周期

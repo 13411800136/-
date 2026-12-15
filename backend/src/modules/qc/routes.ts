@@ -31,6 +31,16 @@ const decisionSchema = z.object({
   note: shortText(200, '备注').default('')
 });
 
+/** F（R09）混合处置：不合格部分按数量拆成返工与报废，合格部分直接放行。 */
+const mixedDispositionSchema = z.object({
+  reworkQuantity: nonNegativeInt,
+  scrapQuantity: nonNegativeInt,
+  note: shortText(200, '备注').default('')
+});
+
+/** 不合格率阈值：超过 20% 时标记并升级提醒。 */
+const QUALITY_THRESHOLD = 0.2;
+
 interface QcQueueRow {
   production_order_id: string;
   order_id: string;
@@ -79,7 +89,9 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
             pending: incomplete.map((task) => ({ id: task.id, produced: task.producedQty, quantity: task.quantity }))
           });
         }
-        const pendingDecision = getQcRecords(db, orderId).filter((record) => record.decision === null);
+        const pendingDecision = getQcRecords(db, orderId).filter(
+          (record) => record.decision === null && record.mixed_disposition !== 1
+        );
         if (pendingDecision.length > 0) {
           throw errors.conflict('上一轮质检还有未处置记录，请管理员先处置后再下发复检');
         }
@@ -135,7 +147,7 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
                                    WHERE f.production_order_id = p.id)) AS incomplete,
               (SELECT COUNT(*) FROM qc_records q
                  JOIN production_orders p2 ON p2.id = q.production_order_id
-                WHERE p2.order_id = o.id AND q.decision IS NULL) AS pending_decision
+                WHERE p2.order_id = o.id AND q.decision IS NULL AND q.mixed_disposition = 0) AS pending_decision
        FROM orders o JOIN order_items oi ON oi.order_id = o.id
        WHERE o.status = 'IN_PRODUCTION' AND o.cancelled_at IS NULL AND o.deleted_at IS NULL`
     );
@@ -291,17 +303,21 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
         }
         const qcId = newId();
         const now = nowIso();
+        const thresholdExceeded =
+          input.unqualifiedQuantity > 0 && input.unqualifiedQuantity / input.inspectedQuantity > QUALITY_THRESHOLD;
         db.run(
           `INSERT INTO qc_records(id, production_order_id, inspected_qty, qualified_qty, unqualified_qty,
-                                  inspector_id, decision, decided_by, decided_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?)`,
+                                  inspector_id, decision, decided_by, decided_at, created_at,
+                                  mixed_disposition, threshold_exceeded)
+           VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, 0, ?)`,
           qcId,
           taskId,
           input.inspectedQuantity,
           input.qualifiedQuantity,
           input.unqualifiedQuantity,
           actor.id,
-          now
+          now,
+          thresholdExceeded ? 1 : 0
         );
         addTimeline(db, {
           orderId: task.order_id,
@@ -313,14 +329,17 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
           payload: {
             inspected: input.inspectedQuantity,
             qualified: input.qualifiedQuantity,
-            unqualified: input.unqualifiedQuantity
+            unqualified: input.unqualifiedQuantity,
+            thresholdExceeded
           }
         });
         notifyAdmins(db, {
           eventType: 'QC_RECORDED',
           title:
             input.unqualifiedQuantity > 0
-              ? `品控上报不合格 ${input.unqualifiedQuantity} 件，待处置`
+              ? thresholdExceeded
+                ? `不合格率超过 20%：${input.unqualifiedQuantity}/${input.inspectedQuantity} 件，请立即处置`
+                : `品控上报不合格 ${input.unqualifiedQuantity} 件，待处置`
               : '品控已录入质检结果',
           body:
             input.unqualifiedQuantity > 0
@@ -340,7 +359,8 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
           after: {
             inspected: input.inspectedQuantity,
             qualified: input.qualifiedQuantity,
-            unqualified: input.unqualifiedQuantity
+            unqualified: input.unqualifiedQuantity,
+            thresholdExceeded
           }
         });
         return {
@@ -349,6 +369,7 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
             inspectedQty: input.inspectedQuantity,
             qualifiedQty: input.qualifiedQuantity,
             decision: null,
+            thresholdExceeded,
             status: 'AWAITING_DECISION'
           },
           status: 201,
@@ -396,7 +417,7 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
         `SELECT COALESCE(SUM(q.qualified_qty), 0) AS qty
          FROM qc_records q
          JOIN production_orders p ON p.id = q.production_order_id
-         WHERE p.order_id = ? AND q.decision IS NOT NULL`,
+         WHERE p.order_id = ? AND (q.decision IS NOT NULL OR q.mixed_disposition = 1)`,
         qc.order_id
       );
       return ok(reply, request, {
@@ -435,9 +456,11 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
         const allRecords = getQcRecords(db, qc.order_id);
         const itemQty = getSingleItemOrThrow(db, qc.order_id).quantity;
         const releasedQty = allRecords
-          .filter((record) => record.decision !== null)
+          .filter((record) => record.decision !== null || record.mixed_disposition === 1)
           .reduce((sum, record) => sum + record.qualified_qty, 0);
-        const noPendingDecision = allRecords.every((record) => record.decision !== null);
+        const noPendingDecision = allRecords.every(
+          (record) => record.decision !== null || record.mixed_disposition === 1
+        );
 
         let nextStatus: 'QC_DONE' | 'PENDING_QC' | 'IN_PRODUCTION';
         if (!noPendingDecision) {
@@ -513,6 +536,171 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
 
+  app.post('/qc-records/:id/mixed-disposition', qcDecision, async (request, reply) => {
+    const { id: qcId } = validate(idParam, request.params);
+    const key = requireIdempotencyKey(request);
+    const input = validate(mixedDispositionSchema, request.body);
+    const actor = request.auth!.user;
+
+    const result = runIdempotent(
+      db,
+      { actorId: actor.id, operation: 'qc.mixed-disposition', key, payload: { qcId, ...input } },
+      () => {
+        const qc = db.get<{
+          id: string;
+          production_order_id: string;
+          order_id: string;
+          order_status: string;
+          qualified_qty: number;
+          unqualified_qty: number;
+          decision: string | null;
+          mixed_disposition: number;
+          cancelled_at: string | null;
+          deleted_at: string | null;
+        }>(
+          `SELECT q.id, q.production_order_id, p.order_id, q.qualified_qty, q.unqualified_qty,
+                  q.decision, q.mixed_disposition, o.status AS order_status, o.cancelled_at, o.deleted_at
+           FROM qc_records q
+           JOIN production_orders p ON p.id = q.production_order_id
+           JOIN orders o ON o.id = p.order_id
+           WHERE q.id = ?`,
+          qcId
+        );
+        if (!qc) throw errors.notFound('质检记录不存在');
+        if (qc.cancelled_at || qc.deleted_at) throw errors.invalidState('订单已撤销或已删除，不能继续处置质检');
+        if (qc.decision !== null) throw errors.conflict('该记录已按整条模式处置，不能改用混合处置');
+        if (qc.mixed_disposition === 1) throw errors.conflict('该记录已按数量混合处置');
+        if (qc.unqualified_qty <= 0) throw errors.invalidState('本次检验没有不合格品，无需返工或报废');
+        if (qc.order_status !== 'PENDING_QC') throw errors.invalidState('订单不在待质检状态');
+        if (input.reworkQuantity + input.scrapQuantity !== qc.unqualified_qty) {
+          throw errors.validation('返工量与报废量之和必须等于不合格数量', [
+            { path: 'reworkQuantity', message: `不合格数为 ${qc.unqualified_qty}` }
+          ]);
+        }
+
+        const now = nowIso();
+        const source = db.get<{
+          order_item_id: string;
+          department_id: string;
+          process_name: string;
+          unit_price_cents: number;
+          due_date: string;
+        }>(
+          `SELECT p.order_item_id, p.department_id, p.process_name, p.unit_price_cents, o.due_date
+           FROM production_orders p JOIN orders o ON o.id = p.order_id WHERE p.id = ?`,
+          qc.production_order_id
+        );
+        if (!source) throw errors.notFound('原生产任务不存在');
+
+        db.tx(() => {
+          db.run(
+            `UPDATE qc_records
+             SET mixed_disposition = 1, rework_qty = ?, scrap_qty = ?, decided_by = ?, decided_at = ?
+             WHERE id = ? AND decision IS NULL AND mixed_disposition = 0`,
+            input.reworkQuantity,
+            input.scrapQuantity,
+            actor.id,
+            now,
+            qcId
+          );
+
+          let reworkTaskId: string | null = null;
+          if (input.reworkQuantity > 0) {
+            reworkTaskId = newId();
+            db.run(
+              `INSERT INTO production_orders(id, order_id, order_item_id, department_id, assignee_id,
+                                             process_name, quantity, unit_price_cents, price_visible,
+                                             due_date, created_by, created_at,
+                                             source_qc_id, source_production_order_id)
+               VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+              reworkTaskId,
+              qc.order_id,
+              source.order_item_id,
+              source.department_id,
+              `返工·${source.process_name}`,
+              input.reworkQuantity,
+              source.unit_price_cents,
+              source.due_date,
+              actor.id,
+              now,
+              qcId,
+              qc.production_order_id
+            );
+          }
+
+          const releasedRow = db.get<{ qty: number | null }>(
+            `SELECT COALESCE(SUM(q.qualified_qty), 0) AS qty
+             FROM qc_records q
+             JOIN production_orders p ON p.id = q.production_order_id
+             WHERE p.order_id = ? AND (q.decision IS NOT NULL OR q.mixed_disposition = 1)`,
+            qc.order_id
+          );
+          const releasedQty = releasedRow?.qty ?? 0;
+          const itemQty = getSingleItemOrThrow(db, qc.order_id).quantity;
+          const nextStatus = releasedQty >= itemQty ? 'QC_DONE' : 'IN_PRODUCTION';
+          db.run('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?', nextStatus, now, qc.order_id);
+
+          addTimeline(db, {
+            orderId: qc.order_id,
+            eventType: 'QC_MIXED_DISPOSITION',
+            actor,
+            resourceType: 'QC_RECORD',
+            resourceId: qcId,
+            quantity: qc.unqualified_qty,
+            payload: {
+              qualified: qc.qualified_qty,
+              rework: input.reworkQuantity,
+              scrap: input.scrapQuantity,
+              reworkTaskId,
+              released: releasedQty
+            }
+          });
+          notifyAdmins(db, {
+            eventType: 'QC_MIXED_DISPOSITION',
+            title: '质检已按数量混合处置',
+            body: `合格 ${qc.qualified_qty} 件放行，返工 ${input.reworkQuantity} 件，报废 ${input.scrapQuantity} 件；${
+              nextStatus === 'QC_DONE' ? '放行量已覆盖应交量' : '已退回生产等待补产'
+            }。${input.note ? '说明：' + input.note : ''}`,
+            resourceType: 'ORDER',
+            resourceId: qc.order_id,
+            dedupeKey: `qc-mixed:${qcId}`
+          });
+          writeAudit(db, {
+            requestId: request.id,
+            actor,
+            action: 'QC_MIXED_DISPOSITION',
+            resourceType: 'QC_RECORD',
+            resourceId: qcId,
+            result: 'SUCCESS',
+            before: { decision: null },
+            after: {
+              qualified: qc.qualified_qty,
+              rework: input.reworkQuantity,
+              scrap: input.scrapQuantity,
+              reworkTaskId,
+              released: releasedQty,
+              orderStatus: nextStatus,
+              note: input.note
+            }
+          });
+        });
+
+        return {
+          data: {
+            id: qcId,
+            mode: 'MIXED',
+            qualifiedQty: qc.qualified_qty,
+            reworkQty: input.reworkQuantity,
+            scrapQty: input.scrapQuantity
+          },
+          businessId: qcId
+        };
+      }
+    );
+    reply.header('Idempotent-Replayed', String(result.replayed));
+    return ok(reply, request, result.data, result.replayed ? 200 : result.status);
+  });
+
   app.get('/orders/:id/qc', admin, async (request, reply) => {
     const { id } = validate(idParam, request.params);
     getOrderOrThrow(db, id);
@@ -522,6 +710,10 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
         inspectedQty: record.inspected_qty,
         qualifiedQty: record.qualified_qty,
         unqualifiedQty: record.unqualified_qty,
+        reworkQty: record.rework_qty ?? null,
+        scrapQty: record.scrap_qty ?? null,
+        mixedDisposition: record.mixed_disposition === 1,
+        thresholdExceeded: record.threshold_exceeded === 1,
         inspectorName: record.inspector_name,
         decision: record.decision,
         decidedByName: record.decided_by_name,

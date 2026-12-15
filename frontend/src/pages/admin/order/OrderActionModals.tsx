@@ -582,11 +582,38 @@ export function QcDecisionModal({
   onDone: () => void;
 }) {
   const hasDefect = qc.unqualifiedQty > 0;
-  const [decision, setDecision] = useState<'PASS' | 'REWORK' | 'SCRAP'>(hasDefect ? 'REWORK' : 'PASS');
+  const [decision, setDecision] = useState<'PASS' | 'REWORK' | 'SCRAP' | 'MIXED'>(hasDefect ? 'REWORK' : 'PASS');
+  const [reworkQty, setReworkQty] = useState(String(hasDefect ? qc.unqualifiedQty : 0));
+  const [scrapQty, setScrapQty] = useState('0');
+  const [splitError, setSplitError] = useState<string | null>(null);
   const [note, setNote] = useState(hasDefect ? '退回返工，补产后再送检' : '');
   const { key } = useIntentKey('qc-decision-');
   const action = useActionState(onDone);
-  const submit = () =>
+  const submit = () => {
+    if (decision === 'MIXED') {
+      const rework = Number(reworkQty);
+      const scrap = Number(scrapQty);
+      if (!Number.isInteger(rework) || !Number.isInteger(scrap) || rework < 0 || scrap < 0) {
+        setSplitError('返工量与报废量必须是非负整数');
+        return;
+      }
+      if (rework + scrap !== qc.unqualifiedQty) {
+        setSplitError(`返工 + 报废必须等于不合格数 ${qc.unqualifiedQty} 件`);
+        return;
+      }
+      setSplitError(null);
+      void action.run(
+        () =>
+          api.post(
+            `/qc-records/${qc.id}/mixed-disposition`,
+            { reworkQuantity: rework, scrapQuantity: scrap, note: note.trim() },
+            key
+          ),
+        '已按数量混合处置',
+        `合格 ${qc.qualifiedQty} 件放行，返工 ${rework} 件，报废 ${scrap} 件`
+      );
+      return;
+    }
     void action.run(
       () => api.post(`/qc-records/${qc.id}/decision`, { decision, note: note.trim() }, key),
       decision === 'PASS' ? '质检已放行' : decision === 'REWORK' ? '已退回返工' : '已登记报废',
@@ -594,6 +621,7 @@ export function QcDecisionModal({
         ? `放行 ${qc.qualifiedQty} 件，可进入包装`
         : '订单已退回生产，请补产不合格数量并重新送检'
     );
+  };
 
   return (
     <Modal
@@ -613,7 +641,13 @@ export function QcDecisionModal({
             variant={decision === 'PASS' ? 'primary' : 'danger'}
             icon={decision === 'PASS' ? <CheckCircle2 size={16} /> : <RotateCw size={16} />}
           >
-            {decision === 'PASS' ? '确认 PASS 放行' : decision === 'REWORK' ? '确认退回返工' : '确认报废'}
+            {decision === 'PASS'
+              ? '确认 PASS 放行'
+              : decision === 'REWORK'
+                ? '确认退回返工'
+                : decision === 'SCRAP'
+                  ? '确认报废'
+                  : '确认混合处置'}
           </Button>
         </>
       }
@@ -621,6 +655,12 @@ export function QcDecisionModal({
       <div className="stack">
         {action.unknown ? <UnknownAlert retry={submit} submitting={action.submitting} /> : null}
         {action.error ? <Alert tone="danger">{action.error}</Alert> : null}
+        {splitError ? <Alert tone="danger">{splitError}</Alert> : null}
+        {qc.thresholdExceeded ? (
+          <Alert tone="danger" title="不合格率超过 20%">
+            本次不合格 {qc.unqualifiedQty} / 检验 {qc.inspectedQty}，已达预警阈值，请优先安排返工并记录原因。
+          </Alert>
+        ) : null}
         <div className="qc-summary">
           <div>
             <span>检验量</span>
@@ -688,8 +728,41 @@ export function QcDecisionModal({
                 <span>不合格 {qc.unqualifiedQty} 件作废，需要重新补产</span>
               </div>
             </button>
+            <button
+              type="button"
+              className={`decision-option ${decision === 'MIXED' ? 'decision-option-active' : ''} ${hasDefect ? '' : 'decision-option-disabled'}`}
+              disabled={!hasDefect}
+              onClick={() => setDecision('MIXED')}
+            >
+              <RotateCw size={18} />
+              <div>
+                <strong>MIXED · 按数量拆分</strong>
+                <span>同一批不合格品分别返工与报废（如 2 返工 + 1 报废）</span>
+              </div>
+            </button>
           </div>
         </Field>
+
+        {decision === 'MIXED' ? (
+          <div className="form-grid two">
+            <Field label="返工数量" required hint="生成关联原质检单的返工任务">
+              <TextInput
+                type="number"
+                min={0}
+                value={reworkQty}
+                onChange={(event) => setReworkQty(event.target.value)}
+              />
+            </Field>
+            <Field label="报废数量" required hint="返工 + 报废 = 不合格数">
+              <TextInput
+                type="number"
+                min={0}
+                value={scrapQty}
+                onChange={(event) => setScrapQty(event.target.value)}
+              />
+            </Field>
+          </div>
+        ) : null}
 
         <Field label="处置备注" hint="会写入订单时间线与审计日志">
           <TextArea rows={2} value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} />

@@ -13,9 +13,9 @@
 | R04 采购 | M | **已验收** | `modules/purchases/routes.ts`、`modules/master/auto-create.ts` | `order-flow.test.ts`（一单一采购单、价格快照）、`inline-master-qc-finance.test.ts` | 单采购单/单配件；新供应商/新配件可现场建档；不自动分单 |
 | R05 到货 | M | **已验收** | `modules/purchases/routes.ts` | `order-flow.test.ts`（幂等、超量、权限） | 一次/多次累计；M 演示一次到齐 |
 | R06 电镀 | M | **不适用** | `orders/service.ts` 阶段投影；无电镀接口 | `order-flow.test.ts` 断言 `PLATING:NOT_APPLICABLE`；页面显示不适用 | 范围表明确 M 不启用；不生成伪事件 |
-| R07 生产 | M + v1.2 | **已验收** | `modules/production/routes.ts` | `order-flow.test.ts`、`order-ops.test.ts`（多部门 60+40、反馈、超量、幂等） | 支持多任务/多部门；任务累计≤订单量 |
+| R07 生产 | M + v1.2 + F | **已验收** | `modules/production/routes.ts` | `order-flow.test.ts`、`order-ops.test.ts`、`f-production-ext.test.ts`（超量授权/回流/工艺档案） | 多任务/多部门；超量需管理员授权（上限与原因）；任意顺序回流；工艺参数留档 |
 | R08 单价开关 | M | **已验收** | `modules/production/routes.ts`、`serializeTask` | `order-flow.test.ts`（关闭无 unitPrice，开启后 1.20） | 仅该任务工艺价；其他成本不泄露 |
-| R09 质检 | M + v1.4 | **已验收** | `modules/qc/routes.ts` | `order-flow.test.ts`（品控 PASS 403、管理员 PASS、返工复检）、`inline-master-qc-finance.test.ts`（返工/报废） | 全检；品控录入并判定返工/报废，PASS 仅管理员；不合格必须处置；不支持部分交付 |
+| R09 质检 | M + v1.4 + F | **已验收** | `modules/qc/routes.ts` | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`f-qc-mixed.test.ts`（阈值/混合处置/返工关联） | 全检；整条处置保留，新增按数量混合处置（返工/报废拆分）；20% 阈值标记；返工任务关联原 QC 与原生产任务；PASS 仅管理员 |
 | R10 包装 | M | **已验收** | `modules/packing/routes.ts` | `order-flow.test.ts`（未放行拒绝、超量拒绝） | 单产品；数量≤放行/应交 |
 | R11 发货 | M | **已验收** | `modules/shipping/routes.ts` | `order-flow.test.ts`（超发拒绝、足量完成） | 支持多次累计；M 一次发足 |
 | R12 撤销/撤回/删除 | M + v1.2/v1.7 | **已验收（M 边界 + 用户追加）** | `modules/cancellations/routes.ts`、`orders/routes.ts` | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts`、`audit-fixes.test.ts` | 五类业务撤销仍 409；12h 待采购撤销；进行中撤回；已撤销/已完成软删除。撤回/删除为非原 M 扩展，不冒充 F |
@@ -25,7 +25,7 @@
 | R16 时间线与状态 | M | **已验收** | `common/events.ts`、`orders/service.ts` | `order-flow.test.ts`（13 事件、9 阶段）、E2E 截图 | 直接 PATCH 状态 409；电镀 N/A |
 | R17 附件 | M + F | **已验收** | `modules/attachments/routes.ts` | `export-attachment.test.ts`、`f-extensions.test.ts`（PNG/伪装/越权）、`f-multilevel.test.ts`（软删除/多层级/清理） | PDF/PNG/JPG≤20MB；多层级（订单/采购单/生产任务）、软删除与按保留期清理已完成 |
 | R18 导入 | M | **不适用** | 无导入接口；基础数据页面维护 | 范围表 M 允许不提供；README/PRD 说明 | F 导入未选做；不提供空壳 |
-| R19 导出 | M + F | **已验收** | `modules/exports/routes.ts` | `export-attachment.test.ts`、`f-extensions.test.ts`（库存 xlsx）、`audit-fixes.test.ts`（删除/归档/撤销筛选） | 订单列表 + 库存台账；订单导出与列表同口径；其他报表 F 未选做 |
+| R19 导出 | M + F | **已验收** | `modules/exports/routes.ts`、`modules/exports/reports.ts` | `export-attachment.test.ts`、`f-reports.test.ts`（四报表 × 三格式）、`audit-fixes.test.ts` | 订单/库存/采购/生产/质检/发货；xlsx、docx、pdf；导出历史含报表、格式与行数 |
 | R20 通知 | M + F + v1.6/v1.19 | **已验收** | `common/events.ts`、`modules/notifications/routes.ts`、`reminders.ts`、`server.ts` 调度 | `order-flow.test.ts`、`notifications-dashboard.test.ts`、`notifications-archive.test.ts`、`f-multilevel.test.ts`（分类/补执行） | 关键事件通知；未读一致；分类（业务/交期/系统）筛选与分类未读计数；交期提醒每日去重 + 启动与定时间隔补执行 |
 | R21 看板 | M + v1.4/v1.6 | **已验收** | `modules/dashboard/routes.ts`、`DashboardPage.tsx`、`FinancePage.tsx` | `notifications-dashboard.test.ts`（状态和=总数）、看板与流水截图 | 真实数据；利润卡可跳转订单流水；归档单不计入；空集 0 |
 | R22 异常闭环 | M + F | **已验收** | `modules/exceptions/routes.ts`、`ExceptionsPage.tsx`、`tablet/ExceptionsPage.tsx` | `notifications-dashboard.test.ts`（跨部门 404、受理/解决）、`audit-fixes.test.ts`（职责范围校验、上报人读结论）、`f-multilevel.test.ts`（分类/预计时间/超期） | 待处理/处理中/已解决；分类筛选；受理时可填预计处理时间并通知上报人，列表标记超期；上报人可读结论 |
@@ -143,11 +143,11 @@
 | 需求 | 是否选做 | 状态 | 已实现切片/边界 | 证据 |
 | --- | --- | --- | --- | --- |
 | R01 F 账户生命周期 | 是（受控设备为可选项未做） | **已验收** | 停用/重置密码/角色变更均撤销旧会话；角色变更校验部门类别并保护最后一个管理员；可单独撤销某账号全部会话；全流程审计 | `master-session.test.ts`、`f-account-audit.test.ts` |
-| R07 F 多部门/分批反馈 | 部分 | **切片已验收** | 多任务/多部门并行、逐任务反馈与质检；部门任意顺序回流、超量授权未做 | `order-ops.test.ts` |
-| R09 F 部分合格/返工/报废 | 部分 | **部分实现** | 品控可判定整条 QC 记录的 REWORK/SCRAP 并由管理员确认 PASS；返工后补产复检；**未实现** 20% 阈值、按数量混合处置（70 合格/20 返工/10 报废）、返工关联原生产单/原 QC、报废原因强制。 | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`audit-fixes.test.ts` |
+| R07 F 多部门/分批反馈 | 是 | **已验收** | 多任务/多部门并行、逐任务反馈与质检；超量授权（管理员设上限与原因，未授权拒绝）；任意顺序回流并记录原因；工艺档案按任务留档 | `order-ops.test.ts`、`f-production-ext.test.ts` |
+| R09 F 部分合格/返工/报废 | 是（兼容双模式） | **已验收** | 保留整条 PASS/REWORK/SCRAP；新增按数量混合处置（合格放行 + 返工/报废拆分）；20% 阈值自动标记并升级提醒；返工任务关联原 QC 与原生产任务；数量守恒校验；报废原因通过处置备注记录 | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`f-qc-mixed.test.ts` |
 | R12 F 10 分钟撤销 | 否 | 未选做 | 五类业务记录撤销统一 409，不删除记录；额外实现 12h 待采购撤销、进行中撤回与标记删除，单列为“用户追加扩展” | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts` |
 | R17 F 多类型/多层级/软删除 | 是 | **已验收** | 订单/采购单/生产任务三级附件；软删除（下载立即失效）+ 按保留期清理（`POST /attachments/cleanup`），元数据保留 `purged_at` | `f-multilevel.test.ts`、`export-attachment.test.ts` |
-| R19 F 多报表/历史 | 部分 | **切片已验收** | 订单 + 库存 xlsx；采购/生产/质检/发货报表、完整导出历史未做 | `f-extensions.test.ts` |
+| R19 F 多报表/历史 | 是 | **已验收** | 采购/生产/质检/发货四张报表，支持 xlsx、docx、pdf；导出历史记录报表、格式、行数与操作者；非法格式明确 400 | `f-reports.test.ts` |
 | R20 F 分类/交期提醒 | 是 | **已验收** | 分类筛选与分类未读计数；全部已读；7 天/逾期交期提醒每日去重；启动与定时间隔补执行（`REMINDER_INTERVAL_MINUTES`） | `f-multilevel.test.ts`、`notifications-*` |
 | R21 F 高级筛选/指标 | 否 | 未选做 | 仅 M 的状态/生产/利润/临期/库存汇总 | 看板截图 |
 | R22 F 异常处理闭环 | 是 | **已验收** | 分类筛选；受理/解决填写结论；预计处理时间（受理时填写，可更新，超期标记）；通知上报人；审计留痕 | `f-multilevel.test.ts`、`notifications-dashboard.test.ts`、`audit-fixes.test.ts` |
