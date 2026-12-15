@@ -86,6 +86,23 @@ export function SettingsPage() {
     }
   };
 
+  const exportReport = async (report: string, label: string, format: 'xlsx' | 'docx' | 'pdf') => {
+    try {
+      const { blob, filename } = await api.download(`/exports/${report}?format=${format}`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('已生成报表', `${label} · ${format.toUpperCase()}`);
+    } catch (reason) {
+      toast.error('导出失败', errorMessage(reason));
+    }
+  };
+
   const save = async () => {
     setError(null);
     if (!archiveDir.trim()) return setError('归档目录不能为空');
@@ -284,6 +301,37 @@ export function SettingsPage() {
           <li>修改数据库路径需要改 <code>.env</code> 并重启服务；本页暂不支持在线迁移数据库。</li>
           <li>当前数据库为单文件 SQLite；完整路径见上方「业务数据库」。</li>
         </ul>
+      </Card>
+
+      <Card>
+        <SectionTitle
+          title="报表导出"
+          hint="采购 / 生产 / 质检 / 发货四张报表，支持 xlsx、docx、pdf；导出动作会写入审计。"
+        />
+        <div className="stack">
+          {[
+            ['purchases', '采购报表'],
+            ['production', '生产报表'],
+            ['qc', '质检报表'],
+            ['shipments', '发货报表']
+          ].map(([key, label]) => (
+            <div key={key} className="settings-export-row">
+              <strong>{label}</strong>
+              <div className="header-actions">
+                {(['xlsx', 'docx', 'pdf'] as const).map((format) => (
+                  <Button
+                    key={format}
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void exportReport(key, label, format)}
+                  >
+                    {format.toUpperCase()}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </Card>
     </div>
   );

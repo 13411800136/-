@@ -49,6 +49,7 @@ import {
   WithdrawOrderModal,
   ProductionModal,
   ProductionFeedbackModal,
+  ProductionExtras,
   PurchaseModal,
   QcDecisionModal,
   type DepartmentOption,
@@ -491,6 +492,17 @@ export function OrderDetailPage() {
                         </Button>
                       </div>
                     ) : null}
+                    <ProductionExtras
+                      orderId={order.id}
+                      task={{
+                        id: task.id,
+                        processName: task.processName,
+                        quantity: task.quantity,
+                        producedQty: task.producedQty
+                      }}
+                      departments={options.data?.departments ?? []}
+                      onDone={detail.reload}
+                    />
                     {task.feedbacks.length > 0 ? (
                       <ul className="record-list">
                         {task.feedbacks.map((feedback) => (

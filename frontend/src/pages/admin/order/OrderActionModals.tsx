@@ -993,3 +993,219 @@ export function ProductionFeedbackModal({
     </Modal>
   );
 }
+
+/**
+ * F（R07）生产扩展：超量授权、任意顺序回流、工艺档案。
+ * 三个入口共用一个小弹窗，避免在订单详情页堆叠过多状态。
+ */
+export function ProductionExtras({
+  orderId,
+  task,
+  departments,
+  onDone
+}: {
+  orderId: string;
+  task: { id: string; processName: string; quantity: number; producedQty: number };
+  departments: DepartmentOption[];
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [mode, setMode] = useState<'overrun' | 'reflow' | 'process' | null>(null);
+  const [extra, setExtra] = useState('1');
+  const [reason, setReason] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
+  const [quantity, setQuantity] = useState(String(Math.max(1, task.quantity)));
+  const [processName, setProcessName] = useState(task.processName);
+  const [dueDate, setDueDate] = useState(today());
+  const [parameterText, setParameterText] = useState('{\n  "转速": 1200\n}');
+  const [records, setRecords] = useState<Array<{ id: string; processName: string; parameters: Record<string, string | number>; operatorName: string; note: string; createdAt: string }>>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { key, renew } = useIntentKey('production-extras-');
+
+  const productionDepartments = departments.filter(
+    (department) => department.active && department.category === 'PRODUCTION'
+  );
+
+  const open = async (next: 'overrun' | 'reflow' | 'process') => {
+    setMode(next);
+    setError(null);
+    setReason('');
+    setExtra('1');
+    setDepartmentId(productionDepartments[0]?.id ?? '');
+    setQuantity(String(Math.max(1, task.quantity)));
+    setProcessName(task.processName);
+    setDueDate(today());
+    if (next === 'process') {
+      setLoading(true);
+      try {
+        const result = await api.get<{ items: typeof records }>(`/production-orders/${task.id}/process-records`);
+        setRecords(result.items);
+      } catch (reasonValue) {
+        setError(errorMessage(reasonValue));
+      } finally {
+        setLoading(false);
+      }
+    }
+  };
+
+  const submit = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      if (mode === 'overrun') {
+        const value = Number(extra);
+        if (!Number.isInteger(value) || value <= 0) throw new Error('超量数量必须是正整数');
+        if (reason.trim().length < 2) throw new Error('请填写超量原因');
+        await api.post(`/production-orders/${task.id}/overrun-authorize`, { extraQuantity: value, reason: reason.trim() }, key);
+        toast.success('已授权超量', `上限提高 ${value} 件，现场反馈时生效`);
+      } else if (mode === 'reflow') {
+        const value = Number(quantity);
+        if (!departmentId) throw new Error('请选择回流部门');
+        if (!Number.isInteger(value) || value <= 0) throw new Error('回流数量必须是正整数');
+        if (reason.trim().length < 4) throw new Error('请填写至少 4 个字的回流原因');
+        await api.post(
+          `/orders/${orderId}/reflow-production`,
+          { departmentId, quantity: value, processName: processName.trim(), reason: reason.trim(), dueDate },
+          key
+        );
+        toast.success('已回流', `${value} 件回到生产，原因已记录`);
+      } else if (mode === 'process') {
+        let parameters: Record<string, string | number>;
+        try {
+          parameters = JSON.parse(parameterText) as Record<string, string | number>;
+        } catch {
+          throw new Error('参数必须是合法 JSON，例如 {"转速": 1200}');
+        }
+        await api.post(
+          `/production-orders/${task.id}/process-records`,
+          { processName: processName.trim(), parameters, note: reason.trim() },
+          key
+        );
+        toast.success('工艺档案已保存');
+        const refreshed = await api.get<{ items: typeof records }>(`/production-orders/${task.id}/process-records`);
+        setRecords(refreshed.items);
+        renew();
+        setLoading(false);
+        onDone();
+        return;
+      }
+      renew();
+      setMode(null);
+      onDone();
+    } catch (reasonValue) {
+      setError(errorMessage(reasonValue));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="task-admin-actions">
+        <Button size="sm" variant="ghost" onClick={() => void open('overrun')}>
+          超量授权
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => void open('reflow')}>
+          回流
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => void open('process')}>
+          工艺档案
+        </Button>
+      </div>
+      <Modal
+        open={mode !== null}
+        onClose={() => setMode(null)}
+        title={mode === 'overrun' ? '授权超量完成' : mode === 'reflow' ? '回流到生产部门' : '工艺档案'}
+        subtitle={`${task.processName} · 计划 ${task.quantity} · 已完成 ${task.producedQty}`}
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setMode(null)}>
+              关闭
+            </Button>
+            <Button loading={loading} onClick={() => void submit()}>
+              {mode === 'process' ? '保存工艺记录' : '确认'}
+            </Button>
+          </>
+        }
+      >
+        <div className="stack">
+          {error ? <Alert tone="danger">{error}</Alert> : null}
+          {mode === 'overrun' ? (
+            <>
+              <Alert tone="warning" title="超量需要理由">
+                授权后，现场反馈可超过计划数量，上限为计划量 + 授权超量；未授权时超量会被拒绝。
+              </Alert>
+              <Field label="追加数量" required>
+                <TextInput type="number" min={1} value={extra} onChange={(event) => setExtra(event.target.value)} />
+              </Field>
+              <Field label="超量原因" required>
+                <TextArea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} />
+              </Field>
+            </>
+          ) : null}
+          {mode === 'reflow' ? (
+            <>
+              <Field label="回流部门" required hint="部门顺序不受工艺顺序限制">
+                <Select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
+                  <option value="">请选择生产部门</option>
+                  {productionDepartments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <div className="form-grid two">
+                <Field label="回流数量" required>
+                  <TextInput type="number" min={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+                </Field>
+                <Field label="工艺名称" required>
+                  <TextInput value={processName} onChange={(event) => setProcessName(event.target.value)} maxLength={50} />
+                </Field>
+              </div>
+              <Field label="交期" required>
+                <TextInput type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+              </Field>
+              <Field label="回流原因" required>
+                <TextArea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} />
+              </Field>
+            </>
+          ) : null}
+          {mode === 'process' ? (
+            <>
+              {records.length > 0 ? (
+                <ul className="record-list">
+                  {records.map((record) => (
+                    <li key={record.id}>
+                      <div>
+                        <strong>
+                          {record.processName} · {record.operatorName}
+                        </strong>
+                        <span>
+                          {JSON.stringify(record.parameters)} · {fmtDateTime(record.createdAt)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted-note">暂无工艺记录。</p>
+              )}
+              <Field label="新增工序名称" required>
+                <TextInput value={processName} onChange={(event) => setProcessName(event.target.value)} maxLength={50} />
+              </Field>
+              <Field label="工序参数（JSON）" hint='例如 {"转速": 1200, "进给": "0.15mm/r"}'>
+                <TextArea rows={4} value={parameterText} onChange={(event) => setParameterText(event.target.value)} />
+              </Field>
+              <Field label="备注">
+                <TextInput value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} />
+              </Field>
+            </>
+          ) : null}
+        </div>
+      </Modal>
+    </>
+  );
+}
