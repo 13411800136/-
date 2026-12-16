@@ -46,10 +46,6 @@ const createPurchaseSchema = z
       .strict()
   })
   .strict()
-  .refine((value) => Boolean(value.supplierId) || Boolean(value.supplierName?.trim()), {
-    message: '请选择供应商，或填写新供应商名称',
-    path: ['supplierName']
-  })
   .refine((value) => Boolean(value.item.partId) || Boolean(value.item.partName?.trim()), {
     message: '请选择配件，或填写新采购配件名称',
     path: ['item', 'partName']
@@ -114,14 +110,6 @@ export async function registerPurchaseRoutes(app: FastifyInstance, ctx: AppConte
         }
         const existing = db.get<{ id: string }>('SELECT id FROM purchase_orders WHERE order_id = ?', orderId);
         if (existing) throw errors.conflict('该订单已存在采购单；当前最低实现为一单一采购单');
-        const supplier = input.supplierId
-          ? db.get<{ id: string; name: string; active: number }>(
-              'SELECT id, name, active FROM suppliers WHERE id = ?',
-              input.supplierId
-            )
-          : ensureSupplier(db, String(input.supplierName));
-        if (!supplier) throw errors.validation('供应商不存在', [{ path: 'supplierId', message: '请选择有效供应商' }]);
-        if (supplier.active !== 1) throw errors.validation('供应商已停用，不能新建采购', [{ path: 'supplierId', message: '供应商已停用' }]);
         const part = input.item.partId
           ? db.get<{ id: string; name: string; spec: string; active: number }>(
               'SELECT id, name, spec, active FROM parts WHERE id = ?',
@@ -130,6 +118,29 @@ export async function registerPurchaseRoutes(app: FastifyInstance, ctx: AppConte
           : ensurePart(db, String(input.item.partName), input.item.spec);
         if (!part) throw errors.validation('配件不存在', [{ path: 'item.partId', message: '请选择有效配件' }]);
         if (part.active !== 1) throw errors.validation('配件已停用', [{ path: 'item.partId', message: '配件已停用' }]);
+        // F（R02）未指定供应商时优先使用该配件的默认供应商，其次才按新名称建档
+        const preferredSupplier = input.supplierId
+          ? null
+          : db.get<{ id: string; name: string; active: number }>(
+              `SELECT s.id, s.name, s.active
+               FROM part_suppliers ps JOIN suppliers s ON s.id = ps.supplier_id
+               WHERE ps.part_id = ? AND ps.is_default = 1 AND s.active = 1
+               LIMIT 1`,
+              part.id
+            );
+        if (!input.supplierId && !input.supplierName?.trim() && !preferredSupplier) {
+          throw errors.validation('请选择供应商，或为该配件维护默认供应商', [
+            { path: 'supplierName', message: '没有可选供应商' }
+          ]);
+        }
+        const supplier = input.supplierId
+          ? db.get<{ id: string; name: string; active: number }>(
+              'SELECT id, name, active FROM suppliers WHERE id = ?',
+              input.supplierId
+            )
+          : (preferredSupplier ?? ensureSupplier(db, String(input.supplierName)));
+        if (!supplier) throw errors.validation('供应商不存在', [{ path: 'supplierId', message: '请选择有效供应商' }]);
+        if (supplier.active !== 1) throw errors.validation('供应商已停用，不能新建采购', [{ path: 'supplierId', message: '供应商已停用' }]);
         const purchaseId = newId();
         const itemId = newId();
         const now = nowIso();

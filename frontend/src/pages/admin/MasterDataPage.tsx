@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { KeyRound, Pencil, Plus, Search, UserPlus } from 'lucide-react';
+import { KeyRound, Link2, Pencil, Plus, Search, Trash2, UserPlus } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
@@ -88,6 +88,7 @@ export function MasterDataPage() {
   >(null);
   const [departmentModal, setDepartmentModal] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+  const [supplierPart, setSupplierPart] = useState<PartRow | null>(null);
   const [resettingUser, setResettingUser] = useState<UserRow | null>(null);
 
   useEffect(() => {
@@ -197,6 +198,7 @@ export function MasterDataPage() {
           rows={filter(parts.data?.items ?? [])}
           onEdit={(record) => setModal({ mode: 'edit', entity: 'parts', record })}
           onToggle={(row) => void toggleActive('parts', row)}
+          onSuppliers={(row) => setSupplierPart(row)}
         />
       ) : tab === 'departments' ? (
         <DepartmentsTable rows={filter(departments.data?.items ?? [])} />
@@ -247,6 +249,17 @@ export function MasterDataPage() {
           onDone={() => {
             setDepartmentModal(false);
             departments.reload();
+          }}
+        />
+      ) : null}
+      {supplierPart ? (
+        <PartSuppliersModal
+          part={supplierPart}
+          suppliers={suppliers.data?.items ?? []}
+          onClose={() => setSupplierPart(null)}
+          onDone={() => {
+            setSupplierPart(null);
+            parts.reload();
           }}
         />
       ) : null}
@@ -311,7 +324,17 @@ function ContactTable({
   );
 }
 
-function PartsTable({ rows, onEdit, onToggle }: { rows: PartRow[]; onEdit: (row: PartRow) => void; onToggle: (row: PartRow) => void }) {
+function PartsTable({
+  rows,
+  onEdit,
+  onToggle,
+  onSuppliers
+}: {
+  rows: PartRow[];
+  onEdit: (row: PartRow) => void;
+  onToggle: (row: PartRow) => void;
+  onSuppliers: (row: PartRow) => void;
+}) {
   if (rows.length === 0) return <EmptyState title="没有配件" description="配件是采购与库存台账的基础。" />;
   return (
     <div className="table-wrap card-table">
@@ -338,6 +361,15 @@ function PartsTable({ rows, onEdit, onToggle }: { rows: PartRow[]; onEdit: (row:
               <td>{row.active ? <span className="soft-badge">启用</span> : <span className="soft-badge soft-badge-off">停用</span>}</td>
               <td>
                 <div className="row-actions">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => onSuppliers(row)}
+                    aria-label="供应关系"
+                    title="维护供应商、参考价与交期"
+                  >
+                    <Link2 size={15} />
+                  </button>
                   <button type="button" className="icon-button" onClick={() => onEdit(row)} aria-label="编辑">
                     <Pencil size={15} />
                   </button>
@@ -821,6 +853,183 @@ function UserEditModal({
         )}
         <p className="muted-note">
           已下发给旧部门的任务不会自动转移：请让原部门处理，或用管理员账号在订单详情中代报生产反馈。
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
+function PartSuppliersModal({
+  part,
+  suppliers,
+  onClose,
+  onDone
+}: {
+  part: PartRow;
+  suppliers: CustomerRow[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const rows = useAsync<{
+    items: Array<{
+      supplierId: string;
+      supplierName: string;
+      supplierActive: boolean;
+      unitPriceCents: number;
+      unitPrice: string;
+      leadDays: number;
+      isDefault: boolean;
+      note: string;
+    }>;
+  }>(() => api.get(`/parts/${part.id}/suppliers`), [part.id]);
+  const [supplierId, setSupplierId] = useState('');
+  const [unitPrice, setUnitPrice] = useState('0.00');
+  const [leadDays, setLeadDays] = useState('0');
+  const [isDefault, setIsDefault] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async () => {
+    setError(null);
+    if (!supplierId) return setError('请选择供应商');
+    if (!/^\d+(\.\d{1,2})?$/.test(unitPrice)) return setError('参考单价格式不合法');
+    setBusy(true);
+    try {
+      await api.put(`/parts/${part.id}/suppliers/${supplierId}`, {
+        unitPrice,
+        leadDays: Number(leadDays) || 0,
+        isDefault,
+        note: ''
+      });
+      toast.success('供应关系已保存', isDefault ? '已设为默认供应商' : undefined);
+      rows.reload();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (targetId: string) => {
+    if (!window.confirm('删除该供应关系？不会影响历史采购单。')) return;
+    try {
+      await api.delete(`/parts/${part.id}/suppliers/${targetId}`);
+      toast.success('已删除供应关系');
+      rows.reload();
+    } catch (reason) {
+      toast.error('删除失败', errorMessage(reason));
+    }
+  };
+
+  const items = rows.data?.items ?? [];
+  const available = suppliers.filter(
+    (supplier) => supplier.active && !items.some((item) => item.supplierId === supplier.id)
+  );
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`供应关系 · ${part.name}`}
+      subtitle="维护可采购的供应商、参考单价与交期；默认供应商会在建采购单时自动带出。"
+      size="md"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            关闭
+          </Button>
+          <Button loading={busy} onClick={() => void save()}>
+            保存供应关系
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {items.length === 0 ? (
+          <p className="muted-note">尚未维护供应商。选择一个供应商并填写参考价后保存。</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>供应商</th>
+                  <th>参考单价</th>
+                  <th>交期</th>
+                  <th>默认</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.supplierId}>
+                    <td>
+                      <strong>{item.supplierName}</strong>
+                      {item.supplierActive ? null : <span className="soft-badge soft-badge-off">停用</span>}
+                    </td>
+                    <td className="num">{item.unitPrice}</td>
+                    <td className="num">{item.leadDays} 天</td>
+                    <td>{item.isDefault ? <span className="soft-badge soft-badge-ok">默认</span> : '—'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label="删除供应关系"
+                        onClick={() => void remove(item.supplierId)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="form-grid two">
+          <Field label="供应商" required hint={available.length === 0 ? '全部供应商都已维护，可直接修改下方数值' : undefined}>
+            <Select
+              value={supplierId}
+              onChange={(event) => {
+                const next = event.target.value;
+                setSupplierId(next);
+                const existing = items.find((item) => item.supplierId === next);
+                if (existing) {
+                  setUnitPrice(existing.unitPrice);
+                  setLeadDays(String(existing.leadDays));
+                  setIsDefault(existing.isDefault);
+                }
+              }}
+            >
+              <option value="">请选择供应商</option>
+              {available.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>
+                  {supplier.name}
+                </option>
+              ))}
+              {items.map((item) => (
+                <option key={item.supplierId} value={item.supplierId}>
+                  {item.supplierName}（已维护）
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="参考单价" required>
+            <TextInput value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} />
+          </Field>
+          <Field label="交期（天）">
+            <TextInput type="number" min={0} value={leadDays} onChange={(event) => setLeadDays(event.target.value)} />
+          </Field>
+          <Field label="设为默认供应商">
+            <label className="checkbox-row">
+              <input type="checkbox" checked={isDefault} onChange={(event) => setIsDefault(event.target.checked)} />
+              <span>建采购单时自动选中</span>
+            </label>
+          </Field>
+        </div>
+        <p className="muted-note">
+          保存后，订单详情建采购单时选择该配件会自动带出默认供应商与参考单价，仍可手动改选。
         </p>
       </div>
     </Modal>

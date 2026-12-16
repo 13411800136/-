@@ -7,6 +7,8 @@ import { createAuthenticate, requireAdmin } from '../../common/auth.js';
 import { ok } from '../../common/http.js';
 import { nowIso } from '../../common/time.js';
 import { idParam, requiredText, shortText, validate } from '../../common/validation.js';
+import { moneyInput } from '../../common/validation.js';
+import { formatCents } from '../../common/money.js';
 import type { AppContext, AuthUser, Role } from '../../common/types.js';
 
 const codeSchema = z
@@ -267,7 +269,13 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
       `SELECT parts.*,
               (SELECT pi.unit_price_cents FROM purchase_items pi
                 WHERE pi.part_id = parts.id
-                ORDER BY pi.created_at DESC LIMIT 1) AS last_purchase_price_cents
+                ORDER BY pi.created_at DESC LIMIT 1) AS last_purchase_price_cents,
+              (SELECT ps.supplier_id FROM part_suppliers ps
+                WHERE ps.part_id = parts.id AND ps.is_default = 1 LIMIT 1) AS default_supplier_id,
+              (SELECT s.name FROM part_suppliers ps JOIN suppliers s ON s.id = ps.supplier_id
+                WHERE ps.part_id = parts.id AND ps.is_default = 1 LIMIT 1) AS default_supplier_name,
+              (SELECT ps.unit_price_cents FROM part_suppliers ps
+                WHERE ps.part_id = parts.id AND ps.is_default = 1 LIMIT 1) AS default_supplier_price_cents
        FROM parts ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
        ORDER BY active DESC, created_at DESC LIMIT 200`,
       ...params
@@ -284,6 +292,13 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
           row.last_purchase_price_cents === null || row.last_purchase_price_cents === undefined
             ? null
             : Number(row.last_purchase_price_cents),
+        defaultSupplier: row.default_supplier_id
+          ? {
+              id: String(row.default_supplier_id),
+              name: String(row.default_supplier_name ?? ''),
+              unitPriceCents: Number(row.default_supplier_price_cents ?? 0)
+            }
+          : null,
         createdAt: row.created_at,
         updatedAt: row.updated_at
       }))
@@ -333,6 +348,148 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
     if (!before) throw errors.notFound('配件不存在');
     db.tx(() => assertCodeWritable(db, 'parts', id, actor, before, patch, request.id));
     return ok(reply, request, { id, updated: true });
+  });
+
+  // F（R02）配件多供应商：维护参考价、交期与默认供应商
+  const partSupplierSchema = z.object({
+    unitPrice: moneyInput.default(0),
+    leadDays: z.coerce.number().int().min(0).max(365).default(0),
+    isDefault: z.boolean().default(false),
+    note: shortText(200, '备注').default('')
+  });
+
+  app.get('/parts/:id/suppliers', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const part = db.get<{ id: string }>('SELECT id FROM parts WHERE id = ?', id);
+    if (!part) throw errors.notFound('配件不存在');
+    const rows = db.all<{
+      supplier_id: string;
+      name: string;
+      active: number;
+      unit_price_cents: number;
+      lead_days: number;
+      is_default: number;
+      note: string;
+    }>(
+      `SELECT ps.supplier_id, s.name, s.active, ps.unit_price_cents, ps.lead_days, ps.is_default, ps.note
+       FROM part_suppliers ps JOIN suppliers s ON s.id = ps.supplier_id
+       WHERE ps.part_id = ?
+       ORDER BY ps.is_default DESC, s.name`,
+      id
+    );
+    return ok(reply, request, {
+      items: rows.map((row) => ({
+        supplierId: row.supplier_id,
+        supplierName: row.name,
+        supplierActive: row.active === 1,
+        unitPriceCents: row.unit_price_cents,
+        unitPrice: formatCents(row.unit_price_cents),
+        leadDays: row.lead_days,
+        isDefault: row.is_default === 1,
+        note: row.note
+      }))
+    });
+  });
+
+  app.put('/parts/:id/suppliers/:supplierId', admin, async (request, reply) => {
+    const params = validate(
+      z.object({ id: z.string().min(1).max(100), supplierId: z.string().min(1).max(100) }),
+      request.params
+    );
+    const input = validate(partSupplierSchema, request.body);
+    const actor = request.auth!.user;
+    const part = db.get<{ id: string; name: string }>('SELECT id, name FROM parts WHERE id = ?', params.id);
+    if (!part) throw errors.notFound('配件不存在');
+    const supplier = db.get<{ id: string; name: string; active: number }>(
+      'SELECT id, name, active FROM suppliers WHERE id = ?',
+      params.supplierId
+    );
+    if (!supplier) throw errors.notFound('供应商不存在');
+    if (supplier.active !== 1) throw errors.validation('供应商已停用，不能建立供应关系', [
+      { path: 'supplierId', message: '请先启用供应商' }
+    ]);
+    const now = nowIso();
+    db.tx(() => {
+      if (input.isDefault) {
+        db.run('UPDATE part_suppliers SET is_default = 0, updated_at = ? WHERE part_id = ? AND is_default = 1', now, part.id);
+      }
+      const existing = db.get<{ id: string }>(
+        'SELECT id FROM part_suppliers WHERE part_id = ? AND supplier_id = ?',
+        part.id,
+        supplier.id
+      );
+      if (existing) {
+        db.run(
+          `UPDATE part_suppliers
+           SET unit_price_cents = ?, lead_days = ?, is_default = ?, note = ?, updated_at = ?
+           WHERE id = ?`,
+          input.unitPrice,
+          input.leadDays,
+          input.isDefault ? 1 : 0,
+          input.note,
+          now,
+          existing.id
+        );
+      } else {
+        db.run(
+          `INSERT INTO part_suppliers(id, part_id, supplier_id, unit_price_cents, lead_days, is_default, note,
+                                      created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          newId(),
+          part.id,
+          supplier.id,
+          input.unitPrice,
+          input.leadDays,
+          input.isDefault ? 1 : 0,
+          input.note,
+          now,
+          now
+        );
+      }
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'PART_SUPPLIER_UPSERT',
+        resourceType: 'PART',
+        resourceId: part.id,
+        result: 'SUCCESS',
+        after: {
+          supplierId: supplier.id,
+          supplierName: supplier.name,
+          unitPriceCents: input.unitPrice,
+          leadDays: input.leadDays,
+          isDefault: input.isDefault
+        }
+      });
+    });
+    return ok(reply, request, { partId: part.id, supplierId: supplier.id, saved: true });
+  });
+
+  app.delete('/parts/:id/suppliers/:supplierId', admin, async (request, reply) => {
+    const params = validate(
+      z.object({ id: z.string().min(1).max(100), supplierId: z.string().min(1).max(100) }),
+      request.params
+    );
+    const actor = request.auth!.user;
+    const row = db.get<{ id: string }>(
+      'SELECT id FROM part_suppliers WHERE part_id = ? AND supplier_id = ?',
+      params.id,
+      params.supplierId
+    );
+    if (!row) throw errors.notFound('供应关系不存在');
+    db.tx(() => {
+      db.run('DELETE FROM part_suppliers WHERE id = ?', row.id);
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'PART_SUPPLIER_DELETE',
+        resourceType: 'PART',
+        resourceId: params.id,
+        result: 'SUCCESS',
+        before: { supplierId: params.supplierId }
+      });
+    });
+    return ok(reply, request, { partId: params.id, supplierId: params.supplierId, deleted: true });
   });
 
   app.get('/departments', admin, async (request, reply) => {

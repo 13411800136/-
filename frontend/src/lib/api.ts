@@ -105,6 +105,13 @@ export const api = {
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}
     });
   },
+  put<T>(path: string, body: unknown, idempotencyKey?: string): Promise<T> {
+    return request<T>(path, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}
+    });
+  },
   delete<T>(path: string, idempotencyKey?: string): Promise<T> {
     return request<T>(path, {
       method: 'DELETE',

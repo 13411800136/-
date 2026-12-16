@@ -29,6 +29,8 @@ export interface PartOption {
   spec: string;
   active: boolean;
   lastPurchasePriceCents: number | null;
+  /** F（R02）默认供应商与参考价 */
+  defaultSupplier?: { id: string; name: string; unitPriceCents: number } | null;
 }
 
 export interface DepartmentOption {
@@ -102,10 +104,14 @@ export function PurchaseModal({
 }) {
   const { key } = useIntentKey('purchase-');
   const initialPart = parts.find((part) => part.active);
-  const defaultPartPrice = (part?: PartOption) =>
-    part?.lastPurchasePriceCents === null || part?.lastPurchasePriceCents === undefined
+  const defaultPartPrice = (part?: PartOption) => {
+    // 默认供应商的参考价优先，其次才是历史采购价
+    const preferred = part?.defaultSupplier?.unitPriceCents;
+    if (typeof preferred === 'number' && preferred > 0) return (preferred / 100).toFixed(2);
+    return part?.lastPurchasePriceCents === null || part?.lastPurchasePriceCents === undefined
       ? ''
       : (part.lastPurchasePriceCents / 100).toFixed(2);
+  };
   const [supplierId, setSupplierId] = useState(suppliers.find((supplier) => supplier.active)?.id ?? '');
   const [supplierName, setSupplierName] = useState('');
   const [partId, setPartId] = useState(initialPart?.partId ?? '');
@@ -206,7 +212,10 @@ export function PurchaseModal({
               onChange={(event) => {
                 const nextPartId = event.target.value;
                 setPartId(nextPartId);
-                setUnitPrice(defaultPartPrice(parts.find((part) => part.partId === nextPartId)));
+                const nextPart = parts.find((part) => part.partId === nextPartId);
+                setUnitPrice(defaultPartPrice(nextPart));
+                // 选中配件后自动带出默认供应商，仍可手动改选
+                if (nextPart?.defaultSupplier) setSupplierId(nextPart.defaultSupplier.id);
               }}
             >
               <option value="">请选择配件</option>

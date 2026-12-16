@@ -8,7 +8,7 @@
 | 需求 | 层级 | 状态 | 实现位置 | 验收证据 | 限制/说明 |
 | --- | --- | --- | --- | --- | --- |
 | R01 身份与会话 | M | **已验收** | `modules/auth/routes.ts`、`common/auth.ts`、`common/crypto.ts` | `auth.test.ts`、`master-session.test.ts`、E2E 五角色切换 | 管理员为单一 ADMIN 角色；账户生命周期增强为 F |
-| R02 基础数据 | M | **已验收** | `modules/master/routes.ts`、`migrations/001_init.sql` | `master-session.test.ts`（编码冲突、改名快照、停用引用、员工创建/停用） | 修改停用不破坏历史；无物理删除 |
+| R02 基础数据 | M + F | **已验收** | `modules/master/routes.ts`、`migrations/001_init.sql`、`012_part_suppliers.sql` | `master-session.test.ts`、`f-multi-supplier.test.ts` | 修改停用不破坏历史；无物理删除；配件可维护多供应商、参考价、交期与唯一默认供应商，采购自动带出 |
 | R03 业务订单 | M | **已验收** | `modules/orders/routes.ts`、`orders/service.ts`、`modules/master/auto-create.ts` | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、E2E 建单 | 单产品；输入新客户/新配件可自动建档；v1.7 的撤回/删除单列为用户追加扩展，不计入 M |
 | R04 采购 | M | **已验收** | `modules/purchases/routes.ts`、`modules/master/auto-create.ts` | `order-flow.test.ts`（一单一采购单、价格快照）、`inline-master-qc-finance.test.ts` | 单采购单/单配件；新供应商/新配件可现场建档；不自动分单 |
 | R05 到货 | M | **已验收** | `modules/purchases/routes.ts` | `order-flow.test.ts`（幂等、超量、权限） | 一次/多次累计；M 演示一次到齐 |
@@ -155,7 +155,8 @@
 | R23 F 审计管理增强 | 是 | **已验收** | 资源/结果/关键词/操作者/动作前缀/时间范围组合检索；前后值脱敏；CSV（BOM）与 XLSX 批量导出；保留策略查询与清理（≥30 天，清理留痕） | `f-account-audit.test.ts` |
 | R16 F 阶段投影扩展 | 是 | **已验收** | `GET /orders/:id/stage-projection`：九阶段每段的进入/离开时间、停留时长、当前阶段、最耗时瓶颈、返工次数；订单详情新增“阶段耗时投影”卡片 | `f-packing-shipment-analytics.test.ts` |
 | R18 F Excel 导入 | 是 | **已验收** | 客户/供应商/配件三类模板；上传预览逐行校验（必填、长度、编码规则、文件内重复、库内重复）；确认导入事务化、全有或全无、幂等与审计 | `f-import.test.ts` |
-| R02/R03/R04/R05/R06/R08/R11/R13/R14/R15/R24/R25/R26/R27 的 F | 否 | 未选做 | 多产品、多采购、批次到货、电镀、多供应商、持久队列等均未实现 | 不提供入口，避免空壳 |
+| R02 F 多供应商 | 是 | **已验收** | `part_suppliers` 表；`GET/PUT/DELETE /parts/:id/suppliers`；默认供应商唯一；采购未指定供应商时自动使用默认供应商与参考价，显式指定仍优先 | `f-multi-supplier.test.ts` |
+| R03/R04/R05/R06/R08/R11/R13/R14/R15/R24/R25/R26/R27 的 F | 否 | 未选做 | 多产品、多采购、批次到货、电镀、部门范围、持久队列等尚未实现 | 不提供入口，避免空壳 |
 
 ## 3. 未执行/未验收清单
 

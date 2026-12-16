@@ -100,6 +100,7 @@ export function OrderDetailPage() {
             spec: string;
             active: boolean;
             lastPurchasePriceCents: number | null;
+            defaultSupplier: { id: string; name: string; unitPriceCents: number } | null;
           }>;
         }>('/parts?active=1'),
         api.get<{ items: DepartmentOption[] }>('/departments'),
@@ -113,7 +114,8 @@ export function OrderDetailPage() {
           name: part.name,
           spec: part.spec,
           active: part.active,
-          lastPurchasePriceCents: part.lastPurchasePriceCents ?? null
+          lastPurchasePriceCents: part.lastPurchasePriceCents ?? null,
+          defaultSupplier: part.defaultSupplier ?? null
         })),
         departments: departments.items,
         employees: users.items
