@@ -298,3 +298,42 @@ html[data-style='glass'] .storage-path-copy code {
 .storage-path-detail .icon-button {
   flex: none;
 }
+
+/* 数据位置：卡片级折叠，默认只保留标题行 */
+.storage-section-head {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  align-items: center;
+}
+
+.storage-section-head:focus-visible {
+  outline: 2px solid var(--primary-border);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.storage-section-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.storage-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.storage-section-head[aria-expanded='true'] .storage-path-chevron {
+  transform: rotate(180deg);
+}

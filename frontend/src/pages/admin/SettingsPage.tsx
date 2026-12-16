@@ -82,6 +82,7 @@ export function SettingsPage() {
   const storage = useAsync<StorageInfo>(() => api.get('/settings/storage'), []);
   const [archiveDir, setArchiveDir] = useState('');
   const [openPath, setOpenPath] = useState<string | null>(null);
+  const [storageOpen, setStorageOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { key, renew } = useIntentKey('settings-storage-');
@@ -284,7 +285,22 @@ export function SettingsPage() {
       </Card>
 
       <Card>
-        <SectionTitle title="数据位置" hint="由启动配置与项目根目录决定；生产环境建议指向仓库外的持久化磁盘。" />
+        <button
+          type="button"
+          className="section-title storage-section-head"
+          aria-expanded={storageOpen}
+          onClick={() => setStorageOpen((value) => !value)}
+        >
+          <span className="storage-section-copy">
+            <h2>数据位置</h2>
+            <p>由启动配置与项目根目录决定；生产环境建议指向仓库外的持久化磁盘。</p>
+          </span>
+          <span className="storage-section-toggle">
+            {storageOpen ? '收起' : '展开'}
+            <ChevronDown size={16} className="storage-path-chevron" aria-hidden="true" />
+          </span>
+        </button>
+        {storageOpen ? (
         <div className="storage-path-list">
           {PATH_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -325,6 +341,7 @@ export function SettingsPage() {
             );
           })}
         </div>
+        ) : null}
       </Card>
 
       <Card>
