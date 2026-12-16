@@ -380,4 +380,83 @@ export async function registerShippingRoutes(app: FastifyInstance, ctx: AppConte
       }))
     });
   });
+
+  // F（R12）十分钟安全撤销：仅允许撤销最近一条发货记录，撤销后按剩余发货量回落订单状态。
+  app.post('/shipments/:id/void', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const actor = request.auth!.user;
+    const record = db.get<{
+      id: string;
+      order_id: string;
+      quantity: number;
+      carrier: string;
+      tracking_no: string;
+      created_at: string;
+    }>('SELECT id, order_id, quantity, carrier, tracking_no, created_at FROM shipment_records WHERE id = ?', id);
+    if (!record) throw errors.notFound('发货记录不存在');
+    const order = getOrderOrThrow(db, record.order_id);
+    assertOrderActive(order);
+    const ageMs = Date.now() - Date.parse(record.created_at);
+    if (Number.isNaN(ageMs) || ageMs > 10 * 60_000) {
+      throw errors.invalidState('发货记录超过 10 分钟，不能安全撤销', { createdAt: record.created_at });
+    }
+    if (!['SHIPPING', 'COMPLETED'].includes(order.status)) {
+      throw errors.invalidState('订单当前状态不支持撤销发货记录', { status: order.status });
+    }
+    const latest = db.get<{ id: string }>(
+      'SELECT id FROM shipment_records WHERE order_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+      record.order_id
+    );
+    if (latest?.id !== record.id) {
+      throw errors.invalidState('只能撤销最近一笔发货记录，请先撤销后提交的记录');
+    }
+    const item = getSingleItemOrThrow(db, record.order_id);
+    const shipped = getShipments(db, record.order_id).reduce((sum, row) => sum + row.quantity, 0);
+    const remaining = shipped - record.quantity;
+    const nextStatus = order.status === 'COMPLETED' && remaining < item.quantity ? 'SHIPPING' : order.status;
+    db.tx(() => {
+      db.run('DELETE FROM shipment_records WHERE id = ?', id);
+      if (nextStatus !== order.status) {
+        db.run('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?', nextStatus, nowIso(), record.order_id);
+      }
+      addTimeline(db, {
+        orderId: record.order_id,
+        eventType: 'SHIPMENT_VOIDED',
+        actor,
+        resourceType: 'SHIPMENT',
+        resourceId: id,
+        quantity: record.quantity,
+        payload: {
+          carrier: record.carrier,
+          trackingNo: record.tracking_no,
+          shippedAfter: remaining,
+          orderStatus: nextStatus
+        }
+      });
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'SHIPMENT_VOID',
+        resourceType: 'SHIPMENT',
+        resourceId: id,
+        result: 'SUCCESS',
+        before: {
+          orderId: record.order_id,
+          quantity: record.quantity,
+          carrier: record.carrier,
+          trackingNo: record.tracking_no,
+          createdAt: record.created_at,
+          status: order.status
+        },
+        after: { shippedQty: remaining, status: nextStatus }
+      });
+    });
+    return ok(reply, request, {
+      id,
+      orderId: record.order_id,
+      quantity: record.quantity,
+      shippedQty: remaining,
+      orderStatus: nextStatus
+    });
+  });
 }

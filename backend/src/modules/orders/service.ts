@@ -1,5 +1,6 @@
 import { errors } from '../../common/errors.js';
 import { formatCents, computeProfit, type ProfitBreakdown } from '../../common/money.js';
+import { businessDate } from '../../common/time.js';
 import type { AppDatabase } from '../../db/database.js';
 import type { TimelineEventType } from '../../common/events.js';
 
@@ -148,6 +149,7 @@ export interface PackingRow {
   order_id: string;
   order_item_id: string;
   quantity: number;
+  batch_no?: number;
   operator_id: string;
   operator_name: string;
   note: string;
@@ -267,7 +269,7 @@ export function getQcRecords(db: AppDatabase, orderId: string): QcRow[] {
 
 export function getPacking(db: AppDatabase, orderId: string): PackingRow[] {
   return db.all<PackingRow>(
-    `SELECT p.id, p.order_id, p.order_item_id, p.quantity, p.operator_id, p.note, p.created_at,
+    `SELECT p.id, p.order_id, p.order_item_id, p.quantity, p.batch_no, p.operator_id, p.note, p.created_at,
             u.display_name AS operator_name
      FROM packing_records p JOIN users u ON u.id = p.operator_id
      WHERE p.order_id = ? ORDER BY p.created_at, p.id`,
@@ -619,6 +621,87 @@ export function buildStages(
   });
 }
 
+export interface StageProjection {
+  key: string;
+  label: string;
+  state: 'DONE' | 'ACTIVE' | 'PENDING' | 'NOT_APPLICABLE';
+  enteredAt: string | null;
+  exitedAt: string | null;
+  durationHours: number | null;
+}
+
+/**
+ * F（R16）阶段投影扩展：在九阶段状态投影之外，补充每个阶段的进入/离开时间、
+ * 停留时长与当前瓶颈，便于判断卡在哪个环节以及预计剩余时间。
+ */
+export function buildStageProjection(
+  db: AppDatabase,
+  order: OrderRow
+): {
+  stages: StageProjection[];
+  currentStage: { key: string; label: string } | null;
+  elapsedHours: number;
+  dueDate: string;
+  overdue: boolean;
+  bottleneck: { key: string; label: string; durationHours: number } | null;
+  reworkCount: number;
+} {
+  const stages = buildStages(db, order);
+  const createdAt = stages.find((stage) => stage.key === 'ORDER')?.at ?? order.created_at;
+  const now = Date.now();
+  const hoursBetween = (from: string, to: string): number | null => {
+    const diff = Date.parse(to) - Date.parse(from);
+    if (Number.isNaN(diff) || diff < 0) return null;
+    return Math.round((diff / 3_600_000) * 10) / 10;
+  };
+
+  const projection: StageProjection[] = stages.map((stage, index) => {
+    const enteredAt = stage.at ?? (index === 0 ? createdAt : null);
+    const next = stages.slice(index + 1).find((candidate) => candidate.at);
+    const exitedAt = stage.state === 'DONE' ? (next?.at ?? null) : null;
+    let durationHours: number | null = null;
+    if (enteredAt && exitedAt) durationHours = hoursBetween(enteredAt, exitedAt);
+    if (enteredAt && stage.state === 'ACTIVE') {
+      durationHours = Math.round(((now - Date.parse(enteredAt)) / 3_600_000) * 10) / 10;
+    }
+    return {
+      key: stage.key,
+      label: stage.label,
+      state: stage.state,
+      enteredAt,
+      exitedAt,
+      durationHours
+    };
+  });
+
+  const doneStages = projection.filter(
+    (stage) => stage.state === 'DONE' && stage.durationHours !== null && stage.durationHours > 0
+  );
+  const bottleneck =
+    doneStages.length === 0
+      ? null
+      : doneStages.reduce((slowest, stage) =>
+          (stage.durationHours ?? 0) > (slowest.durationHours ?? 0) ? stage : slowest
+        );
+  const active = projection.find((stage) => stage.state === 'ACTIVE') ?? null;
+  const reworkRow = db.get<{ count: number }>(
+    "SELECT COUNT(*) AS count FROM order_timeline WHERE order_id = ? AND event_type = 'QC_REWORKED'",
+    order.id
+  );
+
+  return {
+    stages: projection,
+    currentStage: active ? { key: active.key, label: active.label } : null,
+    elapsedHours: Math.round(((now - Date.parse(createdAt)) / 3_600_000) * 10) / 10,
+    dueDate: order.due_date,
+    overdue: order.status !== 'COMPLETED' && order.due_date < businessDate(),
+    bottleneck: bottleneck
+      ? { key: bottleneck.key, label: bottleneck.label, durationHours: bottleneck.durationHours ?? 0 }
+      : null,
+    reworkCount: reworkRow?.count ?? 0
+  };
+}
+
 export function getOrderDetail(db: AppDatabase, orderId: string) {
   const order = getOrderOrThrow(db, orderId);
   const items = getItems(db, orderId);
@@ -717,6 +800,7 @@ export function getOrderDetail(db: AppDatabase, orderId: string) {
     })),
     packing: packing.map((row) => ({
       id: row.id,
+      batchNo: row.batch_no ?? 1,
       quantity: row.quantity,
       operatorName: row.operator_name,
       note: row.note,

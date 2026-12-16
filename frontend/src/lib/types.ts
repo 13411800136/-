@@ -229,7 +229,14 @@ export interface OrderDetail {
     decidedAt: string | null;
     createdAt: string;
   }>;
-  packing: Array<{ id: string; quantity: number; operatorName: string; note: string; createdAt: string }>;
+  packing: Array<{
+    id: string;
+    batchNo?: number;
+    quantity: number;
+    operatorName: string;
+    note: string;
+    createdAt: string;
+  }>;
   shipments: Array<{
     id: string;
     quantity: number;

@@ -52,6 +52,31 @@ export function DashboardPage() {
     () => api.get('/dashboard/summary'),
     []
   );
+  const isoDaysAgo = (days: number) =>
+    new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const [range, setRange] = useState({ from: isoDaysAgo(29), to: today() });
+  const [departmentId, setDepartmentId] = useState('');
+  const analytics = useAsync<{
+    orders: { created: number; completed: number; onTime: number; onTimeRate: number; avgLeadDays: number };
+    profit: { profit: string; margin: string };
+    quality: { inspected: number; rework: number; scrap: number; defectRate: number };
+    execution: { packingQty: number; shipmentQty: number };
+    departments: Array<{ id: string; name: string; tasks: number; produced: number }>;
+  }>(
+    () =>
+      api.get(
+        `/dashboard/analytics?from=${range.from}&to=${range.to}${departmentId ? `&departmentId=${departmentId}` : ''}`
+      ),
+    [range.from, range.to, departmentId]
+  );
+  const packingToday = useAsync<{ date: string; batches: number; quantity: number; orders: number }>(
+    () => api.get('/packing/today'),
+    []
+  );
+  const departments = useAsync<{ items: Array<{ id: string; name: string; category: string; active: boolean }> }>(
+    () => api.get('/departments'),
+    []
+  );
 
   const statusCounts = useMemo(() => {
     const map = new Map<OrderStatus, number>();
@@ -232,6 +257,103 @@ export function DashboardPage() {
             );
           })}
         </div>
+      </section>
+
+      <section className="erp-panel" style={{ marginBottom: 18 }}>
+        <div className="erp-panel-head">
+          <div>
+            <h2>经营分析</h2>
+            <p>按创建时间与生产部门筛选；指标与全量汇总分开计算</p>
+          </div>
+          <span className="erp-legend-inline">
+            <PackageCheck size={14} /> 今日包装 {packingToday.data?.quantity ?? 0} 件 / {packingToday.data?.batches ?? 0} 批
+          </span>
+        </div>
+        <div className="filter-bar" style={{ marginBottom: 12 }}>
+          <label className="muted-note">
+            从{' '}
+            <input
+              type="date"
+              value={range.from}
+              max={range.to}
+              onChange={(event) => setRange((current) => ({ ...current, from: event.target.value }))}
+            />
+          </label>
+          <label className="muted-note">
+            到{' '}
+            <input
+              type="date"
+              value={range.to}
+              min={range.from}
+              onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
+            />
+          </label>
+          <select
+            className="filter-native"
+            value={departmentId}
+            onChange={(event) => setDepartmentId(event.target.value)}
+            aria-label="按生产部门筛选"
+          >
+            <option value="">全部生产部门</option>
+            {(departments.data?.items ?? [])
+              .filter((department) => department.active && department.category === 'PRODUCTION')
+              .map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+          </select>
+        </div>
+        {analytics.data ? (
+          <div className="erp-kpi-grid">
+            <article className="erp-kpi">
+              <div className="erp-kpi-top">
+                <span className="erp-kpi-icon erp-tone-green"><ClipboardList size={18} /></span>
+                <span>按期交付率</span>
+              </div>
+              <strong className="erp-kpi-value">{analytics.data.orders.onTimeRate}%</strong>
+              <div className="erp-kpi-foot">
+                <span>完成 {analytics.data.orders.completed} 单</span>
+                <span>按期 {analytics.data.orders.onTime} 单</span>
+              </div>
+            </article>
+            <article className="erp-kpi">
+              <div className="erp-kpi-top">
+                <span className="erp-kpi-icon erp-tone-blue"><Truck size={18} /></span>
+                <span>平均交付周期</span>
+              </div>
+              <strong className="erp-kpi-value">{analytics.data.orders.avgLeadDays} 天</strong>
+              <div className="erp-kpi-foot">
+                <span>创建 {analytics.data.orders.created} 单</span>
+                <span>分析区间 {range.from} ~ {range.to}</span>
+              </div>
+            </article>
+            <article className="erp-kpi">
+              <div className="erp-kpi-top">
+                <span className="erp-kpi-icon erp-tone-violet"><ShieldCheck size={18} /></span>
+                <span>不良率</span>
+              </div>
+              <strong className="erp-kpi-value">{analytics.data.quality.defectRate}%</strong>
+              <div className="erp-kpi-foot">
+                <span>返工 {analytics.data.quality.rework} 件</span>
+                <span>报废 {analytics.data.quality.scrap} 件</span>
+              </div>
+            </article>
+            <article className="erp-kpi">
+              <div className="erp-kpi-top">
+                <span className="erp-kpi-icon erp-tone-cyan"><Wallet size={18} /></span>
+                <span>区间利润</span>
+              </div>
+              <strong className="erp-kpi-value">{fmtMoney(analytics.data.profit.profit)}</strong>
+              <div className="erp-kpi-foot">
+                <span>毛利率 {analytics.data.profit.margin}%</span>
+                <span>包装 {analytics.data.execution.packingQty} / 发货 {analytics.data.execution.shipmentQty}</span>
+              </div>
+            </article>
+          </div>
+        ) : (
+          <p className="muted-note">{analytics.error ? '分析数据读取失败' : '正在汇总分析…'}</p>
+        )}
       </section>
 
       <section className="erp-chart-grid">

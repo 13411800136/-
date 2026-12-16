@@ -25,6 +25,7 @@ import { ensureCustomer, ensurePart } from '../master/auto-create.js';
 import {
   buildOperationSummary,
   buildProfit,
+  buildStageProjection,
   buildStages,
   getOrderDetail,
   getOrderOrThrow,
@@ -623,4 +624,11 @@ export async function registerOrderRoutes(app: FastifyInstance, ctx: AppContext)
       statuses: Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => ({ value, label }))
     })
   );
+
+  // F（R16）阶段投影扩展：在九阶段投影之外返回每段耗时、当前瓶颈与返工次数。
+  app.get('/orders/:id/stage-projection', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const order = getOrderOrThrow(db, id);
+    return ok(reply, request, buildStageProjection(db, order));
+  });
 }

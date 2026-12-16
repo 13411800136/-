@@ -1,6 +1,6 @@
 import { loadConfig } from './config.js';
 import { AppDatabase } from './db/database.js';
-import { assertSchemaReady } from './db/migrate.js';
+import { assertSchemaReady, migrate } from './db/migrate.js';
 import { buildApp } from './app.js';
 import { generateDueSoonNotifications } from './modules/notifications/reminders.js';
 
@@ -33,6 +33,11 @@ async function main(): Promise<void> {
   const db = new AppDatabase(config.databasePath);
   try {
     assertSchemaReady(db);
+    // 已有库在升级后可能落后于 migrations：启动时自动补齐，避免新列缺失导致运行期 500。
+    const migrated = migrate(db);
+    if (migrated.applied.length > 0) {
+      console.log(`[迁移] 已自动应用 ${migrated.applied.length} 个迁移：${migrated.applied.join(', ')}`);
+    }
   } catch (error) {
     db.close();
     console.error(`[启动失败] ${(error as Error).message}`);

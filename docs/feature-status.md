@@ -16,18 +16,18 @@
 | R07 生产 | M + v1.2 + F | **已验收** | `modules/production/routes.ts` | `order-flow.test.ts`、`order-ops.test.ts`、`f-production-ext.test.ts`（超量授权/回流/工艺档案） | 多任务/多部门；超量需管理员授权（上限与原因）；任意顺序回流；工艺参数留档 |
 | R08 单价开关 | M | **已验收** | `modules/production/routes.ts`、`serializeTask` | `order-flow.test.ts`（关闭无 unitPrice，开启后 1.20） | 仅该任务工艺价；其他成本不泄露 |
 | R09 质检 | M + v1.4 + F | **已验收** | `modules/qc/routes.ts` | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`f-qc-mixed.test.ts`（阈值/混合处置/返工关联） | 全检；整条处置保留，新增按数量混合处置（返工/报废拆分）；20% 阈值标记；返工任务关联原 QC 与原生产任务；PASS 仅管理员 |
-| R10 包装 | M | **已验收** | `modules/packing/routes.ts` | `order-flow.test.ts`（未放行拒绝、超量拒绝） | 单产品；数量≤放行/应交 |
+| R10 包装 | M + F | **已验收** | `modules/packing/routes.ts` | `order-flow.test.ts`、`f-packing-shipment-analytics.test.ts` | 单产品；数量≤放行/应交；多批次编号与今日累计；十分钟内可撤销最近一批 |
 | R11 发货 | M | **已验收** | `modules/shipping/routes.ts` | `order-flow.test.ts`（超发拒绝、足量完成） | 支持多次累计；M 一次发足 |
-| R12 撤销/撤回/删除 | M + v1.2/v1.7 | **已验收（M 边界 + 用户追加）** | `modules/cancellations/routes.ts`、`orders/routes.ts` | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts`、`audit-fixes.test.ts` | 五类业务撤销仍 409；12h 待采购撤销；进行中撤回；已撤销/已完成软删除。撤回/删除为非原 M 扩展，不冒充 F |
+| R12 撤销/撤回/删除 | M + v1.2/v1.7 + F | **已验收** | `modules/cancellations/routes.ts`、`orders/routes.ts`、`packing/routes.ts`、`shipping/routes.ts` | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts`、`f-packing-shipment-analytics.test.ts` | 五类业务撤销仍 409；12h 待采购撤销；进行中撤回；软删除；**新增包装/发货记录十分钟内安全撤销**（仅最近一条，审计留痕） |
 | R13 配件库存 | M | **已验收** | `modules/inventory/routes.ts` | `inventory.test.ts`（增减、非负、幂等、流水） | 手工调整；不自动扣库 |
 | R14 成品库存 | M | **已验收** | `modules/inventory/routes.ts` | `inventory.test.ts`（唯一身份、首建并发、最终 2） | `productKey` 规范化；首次必须正向 |
 | R15 利润 | M + v1.4 | **已验收** | `common/money.ts`、`orders/service.ts`、`modules/finance/routes.ts` | `money.test.ts`、`order-flow.test.ts`（878.00 / 70.24%）、`inline-master-qc-finance.test.ts` | 预计利润；新增订单流水页实时汇总；无电镀成本；非财务结算 |
-| R16 时间线与状态 | M | **已验收** | `common/events.ts`、`orders/service.ts` | `order-flow.test.ts`（13 事件、9 阶段）、E2E 截图 | 直接 PATCH 状态 409；电镀 N/A |
+| R16 时间线与状态 | M + F | **已验收** | `common/events.ts`、`orders/service.ts` | `order-flow.test.ts`（13 事件、9 阶段）、`f-packing-shipment-analytics.test.ts`（投影）、E2E 截图 | 直接 PATCH 状态 409；电镀 N/A；新增阶段投影：每段进入/离开时间、停留时长、瓶颈与返工次数 |
 | R17 附件 | M + F | **已验收** | `modules/attachments/routes.ts` | `export-attachment.test.ts`、`f-extensions.test.ts`（PNG/伪装/越权）、`f-multilevel.test.ts`（软删除/多层级/清理） | PDF/PNG/JPG≤20MB；多层级（订单/采购单/生产任务）、软删除与按保留期清理已完成 |
 | R18 导入 | M | **不适用** | 无导入接口；基础数据页面维护 | 范围表 M 允许不提供；README/PRD 说明 | F 导入未选做；不提供空壳 |
 | R19 导出 | M + F | **已验收** | `modules/exports/routes.ts`、`modules/exports/reports.ts` | `export-attachment.test.ts`、`f-reports.test.ts`（四报表 × 三格式）、`audit-fixes.test.ts` | 订单/库存/采购/生产/质检/发货；xlsx、docx、pdf；导出历史含报表、格式与行数 |
 | R20 通知 | M + F + v1.6/v1.19 | **已验收** | `common/events.ts`、`modules/notifications/routes.ts`、`reminders.ts`、`server.ts` 调度 | `order-flow.test.ts`、`notifications-dashboard.test.ts`、`notifications-archive.test.ts`、`f-multilevel.test.ts`（分类/补执行） | 关键事件通知；未读一致；分类（业务/交期/系统）筛选与分类未读计数；交期提醒每日去重 + 启动与定时间隔补执行 |
-| R21 看板 | M + v1.4/v1.6 | **已验收** | `modules/dashboard/routes.ts`、`DashboardPage.tsx`、`FinancePage.tsx` | `notifications-dashboard.test.ts`（状态和=总数）、看板与流水截图 | 真实数据；利润卡可跳转订单流水；归档单不计入；空集 0 |
+| R21 看板 | M + v1.4/v1.6 + F | **已验收** | `modules/dashboard/routes.ts`、`DashboardPage.tsx`、`FinancePage.tsx` | `notifications-dashboard.test.ts`、`f-packing-shipment-analytics.test.ts`（分析筛选） | 真实数据；归档单不计入；新增经营分析：时间范围/生产部门筛选、按期交付率、平均周期、不良率、区间利润、今日包装 |
 | R22 异常闭环 | M + F | **已验收** | `modules/exceptions/routes.ts`、`ExceptionsPage.tsx`、`tablet/ExceptionsPage.tsx` | `notifications-dashboard.test.ts`（跨部门 404、受理/解决）、`audit-fixes.test.ts`（职责范围校验、上报人读结论）、`f-multilevel.test.ts`（分类/预计时间/超期） | 待处理/处理中/已解决；分类筛选；受理时可填预计处理时间并通知上报人，列表标记超期；上报人可读结论 |
 | R23 审计 | M + F | **已验收** | `common/audit.ts`、`modules/audit/routes.ts` | `order-flow.test.ts`、`notifications-dashboard.test.ts`（脱敏/只读）、`f-account-audit.test.ts`（组合检索/导出/保留） | 关键写操作 + 失败；组合检索、CSV/XLSX 导出、保留策略与清理 |
 | R24 重试与弱网 | M | **已验收** | `frontend/src/lib/api.ts`、`hooks.ts`、各表单 | `network-retry.spec.ts`（结果未知、草稿恢复、同键重试仅一单） | 持久待同步队列 F 未选做；本版本机草稿 |
@@ -145,14 +145,16 @@
 | R01 F 账户生命周期 | 是（受控设备为可选项未做） | **已验收** | 停用/重置密码/角色变更均撤销旧会话；角色变更校验部门类别并保护最后一个管理员；可单独撤销某账号全部会话；全流程审计 | `master-session.test.ts`、`f-account-audit.test.ts` |
 | R07 F 多部门/分批反馈 | 是 | **已验收** | 多任务/多部门并行、逐任务反馈与质检；超量授权（管理员设上限与原因，未授权拒绝）；任意顺序回流并记录原因；工艺档案按任务留档 | `order-ops.test.ts`、`f-production-ext.test.ts` |
 | R09 F 部分合格/返工/报废 | 是（兼容双模式） | **已验收** | 保留整条 PASS/REWORK/SCRAP；新增按数量混合处置（合格放行 + 返工/报废拆分）；20% 阈值自动标记并升级提醒；返工任务关联原 QC 与原生产任务；数量守恒校验；报废原因通过处置备注记录 | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`f-qc-mixed.test.ts` |
-| R12 F 10 分钟撤销 | 否 | 未选做 | 五类业务记录撤销统一 409，不删除记录；额外实现 12h 待采购撤销、进行中撤回与标记删除，单列为“用户追加扩展” | `auth.test.ts`、`order-ops.test.ts`、`orders-withdraw-delete.test.ts` |
+| R10 F 多批次/今日累计 | 是 | **已验收** | 包装记录自动编号（`batch_no`）；`GET /packing/today` 按自然日汇总批次数、数量与涉及订单；订单详情显示“第 N 批” | `f-packing-shipment-analytics.test.ts` |
+| R12 F 10 分钟撤销 | 是 | **已验收** | 包装/发货记录十分钟内可安全撤销：仅最近一条、删除记录并写时间线与审计快照；发货撤销后订单从已完成回落到待发货；五类基础业务记录仍统一 409 | `f-packing-shipment-analytics.test.ts` |
 | R17 F 多类型/多层级/软删除 | 是 | **已验收** | 订单/采购单/生产任务三级附件；软删除（下载立即失效）+ 按保留期清理（`POST /attachments/cleanup`），元数据保留 `purged_at` | `f-multilevel.test.ts`、`export-attachment.test.ts` |
 | R19 F 多报表/历史 | 是 | **已验收** | 采购/生产/质检/发货四张报表，支持 xlsx、docx、pdf；导出历史记录报表、格式、行数与操作者；非法格式明确 400 | `f-reports.test.ts` |
 | R20 F 分类/交期提醒 | 是 | **已验收** | 分类筛选与分类未读计数；全部已读；7 天/逾期交期提醒每日去重；启动与定时间隔补执行（`REMINDER_INTERVAL_MINUTES`） | `f-multilevel.test.ts`、`notifications-*` |
-| R21 F 高级筛选/指标 | 否 | 未选做 | 仅 M 的状态/生产/利润/临期/库存汇总 | 看板截图 |
+| R21 F 高级筛选/指标 | 是 | **已验收** | `GET /dashboard/analytics`：时间范围 + 生产部门筛选；按期交付率、平均交付周期、不良率（返工/报废）、区间利润与毛利率、包装/发货量、部门产出；看板新增“经营分析”区 | `f-packing-shipment-analytics.test.ts` |
 | R22 F 异常处理闭环 | 是 | **已验收** | 分类筛选；受理/解决填写结论；预计处理时间（受理时填写，可更新，超期标记）；通知上报人；审计留痕 | `f-multilevel.test.ts`、`notifications-dashboard.test.ts`、`audit-fixes.test.ts` |
 | R23 F 审计管理增强 | 是 | **已验收** | 资源/结果/关键词/操作者/动作前缀/时间范围组合检索；前后值脱敏；CSV（BOM）与 XLSX 批量导出；保留策略查询与清理（≥30 天，清理留痕） | `f-account-audit.test.ts` |
-| R02/R03/R04/R05/R06/R08/R10/R11/R13/R14/R15/R16/R18/R24/R25/R26/R27 的 F | 否 | 未选做 | 多产品、多采购、多批次、电镀、部门任意回流、超产、多供应商、导入、持久队列等均未实现 | 不提供入口，避免空壳 |
+| R16 F 阶段投影扩展 | 是 | **已验收** | `GET /orders/:id/stage-projection`：九阶段每段的进入/离开时间、停留时长、当前阶段、最耗时瓶颈、返工次数；订单详情新增“阶段耗时投影”卡片 | `f-packing-shipment-analytics.test.ts` |
+| R02/R03/R04/R05/R06/R08/R11/R13/R14/R15/R18/R24/R25/R26/R27 的 F | 否 | 未选做 | 多产品、多采购、批次到货、电镀、多供应商、导入、持久队列等均未实现 | 不提供入口，避免空壳 |
 
 ## 3. 未执行/未验收清单
 

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardCheck,
+  Clock3,
   Factory,
   FileText,
   Package,
@@ -121,6 +122,22 @@ export function OrderDetailPage() {
     []
   );
   const exceptions = useAsync<{ items: ExceptionItem[] }>(() => api.get('/exceptions'), []);
+  const projection = useAsync<{
+    stages: Array<{
+      key: string;
+      label: string;
+      state: 'DONE' | 'ACTIVE' | 'PENDING' | 'NOT_APPLICABLE';
+      enteredAt: string | null;
+      exitedAt: string | null;
+      durationHours: number | null;
+    }>;
+    currentStage: { key: string; label: string } | null;
+    elapsedHours: number;
+    dueDate: string;
+    overdue: boolean;
+    bottleneck: { key: string; label: string; durationHours: number } | null;
+    reworkCount: number;
+  }>(() => api.get(`/orders/${id}/stage-projection`), [id]);
 
   const data = detail.data;
   useDocumentTitle(data ? data.order.orderNo : '订单详情');
@@ -147,6 +164,21 @@ export function OrderDetailPage() {
     detail.reload();
     timeline.reload();
     attachments.reload();
+    projection.reload();
+  };
+
+  /** F（R12）十分钟安全撤销：界面只对最近 10 分钟内的记录显示入口，服务端仍会二次校验。 */
+  const canVoidWithinTenMinutes = (createdAt: string) => Date.now() - Date.parse(createdAt) < 10 * 60_000;
+
+  const voidRecord = async (kind: 'packing' | 'shipment', recordId: string, label: string) => {
+    if (!window.confirm(`撤销${label}？仅允许撤销最近一条且在 10 分钟内，撤销后数量会回退并写入审计。`)) return;
+    try {
+      await api.post(`/${kind === 'packing' ? 'packing-records' : 'shipments'}/${recordId}/void`, {});
+      toast.success('已撤销', `${label}已回退`);
+      refreshAll();
+    } catch (reason) {
+      toast.error('撤销失败', errorMessage(reason));
+    }
   };
 
   const closeModal = () => setModal(null);
@@ -287,6 +319,63 @@ export function OrderDetailPage() {
 
       <Card className="stage-card">
         <StageStepper stages={stages} />
+      </Card>
+
+      <Card>
+        <SectionTitle
+          title="阶段耗时投影"
+          hint="在九阶段状态之外，记录每段进入/离开时间与停留时长，用于判断瓶颈与交付风险"
+        />
+        {projection.data ? (
+          <div className="stack">
+            <div className="qc-summary">
+              <div>
+                <span>已耗时</span>
+                <strong>{projection.data.elapsedHours} 小时</strong>
+              </div>
+              <div>
+                <span>当前阶段</span>
+                <strong>{projection.data.currentStage?.label ?? '已完成'}</strong>
+              </div>
+              <div>
+                <span>最耗时阶段</span>
+                <strong>
+                  {projection.data.bottleneck
+                    ? `${projection.data.bottleneck.label} · ${projection.data.bottleneck.durationHours} 小时`
+                    : '暂无'}
+                </strong>
+              </div>
+              <div>
+                <span>返工次数</span>
+                <strong className={projection.data.reworkCount > 0 ? 'negative' : ''}>
+                  {projection.data.reworkCount}
+                </strong>
+              </div>
+            </div>
+            <ul className="record-list">
+              {projection.data.stages
+                .filter((stage) => stage.state !== 'NOT_APPLICABLE')
+                .map((stage) => (
+                  <li key={stage.key}>
+                    <span className={`record-icon ${stage.state === 'DONE' ? 'tone-green' : 'tone-violet'}`}>
+                      <Clock3 size={14} />
+                    </span>
+                    <div>
+                      <strong>
+                        {stage.label} · {stage.state === 'DONE' ? '已完成' : stage.state === 'ACTIVE' ? '进行中' : '未开始'}
+                      </strong>
+                      <span>
+                        {stage.enteredAt ? `进入 ${fmtDateTime(stage.enteredAt)}` : '尚未进入'}
+                        {stage.durationHours !== null ? ` · 停留 ${stage.durationHours} 小时` : ''}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="muted-note">{projection.error ? '阶段投影读取失败' : '正在计算阶段耗时…'}</p>
+        )}
       </Card>
 
       <div className="detail-grid">
@@ -716,12 +805,23 @@ export function OrderDetailPage() {
                           <Package size={14} />
                         </span>
                         <div>
-                          <strong>包装 {row.quantity} 件</strong>
+                          <strong>
+                            第 {row.batchNo ?? 1} 批 · 包装 {row.quantity} 件
+                          </strong>
                           <span>
                             {row.operatorName} · {fmtDateTime(row.createdAt)}
                             {row.note ? ` · ${row.note}` : ''}
                           </span>
                         </div>
+                        {canVoidWithinTenMinutes(row.createdAt) ? (
+                          <button
+                            type="button"
+                            className="text-link"
+                            onClick={() => void voidRecord('packing', row.id, '这条包装记录')}
+                          >
+                            撤销
+                          </button>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -748,6 +848,15 @@ export function OrderDetailPage() {
                             {row.trackingNo ? ` · ${row.trackingNo}` : ''}
                           </span>
                         </div>
+                        {canVoidWithinTenMinutes(row.createdAt) ? (
+                          <button
+                            type="button"
+                            className="text-link"
+                            onClick={() => void voidRecord('shipment', row.id, '这笔发货记录')}
+                          >
+                            撤销
+                          </button>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

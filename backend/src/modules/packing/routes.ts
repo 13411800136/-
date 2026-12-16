@@ -7,7 +7,7 @@ import { writeAudit } from '../../common/audit.js';
 import { createAuthenticate, requireAdmin, requireRole } from '../../common/auth.js';
 import { ok } from '../../common/http.js';
 import { requireIdempotencyKey, runIdempotent } from '../../common/idempotency.js';
-import { nowIso } from '../../common/time.js';
+import { businessDate, nowIso } from '../../common/time.js';
 import { idParam, positiveInt, shortText, validate } from '../../common/validation.js';
 import type { AppContext, AuthUser } from '../../common/types.js';
 import {
@@ -213,9 +213,14 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
         }
         const packingId = newId();
         const now = nowIso();
+        // 批次号取历史最大值 +1：撤销后补包装不复用旧批次号，便于追溯
+        const batchNo = (db.get<{ max_no: number | null }>(
+          'SELECT MAX(batch_no) AS max_no FROM packing_records WHERE order_id = ?',
+          orderId
+        )?.max_no ?? 0) + 1;
         db.run(
-          `INSERT INTO packing_records(id, order_id, order_item_id, quantity, operator_id, note, request_id, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO packing_records(id, order_id, order_item_id, quantity, operator_id, note, request_id, created_at, batch_no)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           packingId,
           orderId,
           item.id,
@@ -223,7 +228,8 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
           actor.id,
           input.note,
           request.id,
-          now
+          now,
+          batchNo
         );
         addTimeline(db, {
           orderId,
@@ -232,12 +238,12 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
           resourceType: 'PACKING',
           resourceId: packingId,
           quantity: input.quantity,
-          payload: { packedQty: packed + input.quantity, releasedQty: released }
+          payload: { packedQty: packed + input.quantity, releasedQty: released, batchNo }
         });
         notifyAdmins(db, {
           eventType: 'PACKING_RECORDED',
           title: '包装记录已提交',
-          body: `${order.order_no}：本次包装 ${input.quantity}，累计 ${packed + input.quantity}/${item.quantity}。`,
+          body: `${order.order_no}：第 ${batchNo} 批包装 ${input.quantity}，累计 ${packed + input.quantity}/${item.quantity}。`,
           resourceType: 'ORDER',
           resourceId: orderId,
           dedupeKey: `packing:${packingId}`
@@ -254,6 +260,7 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
         return {
           data: {
             id: packingId,
+            batchNo,
             packedQty: packed + input.quantity,
             orderedQty: item.quantity,
             remainingQty: Math.max(0, available - input.quantity)
@@ -281,6 +288,107 @@ export async function registerPackingRoutes(app: FastifyInstance, ctx: AppContex
       shippedQty: shipped,
       remainingToPack: Math.max(0, Math.min(released - packed, item.quantity - packed)),
       remainingToShip: Math.max(0, Math.min(packed - shipped, item.quantity - shipped))
+    });
+  });
+
+  // F（R10）今日累计：按自然日汇总包装批次、数量与涉及订单，供看板与现场页使用。
+  app.get('/packing/today', admin, async (request, reply) => {
+    const today = businessDate();
+    const row = db.get<{ batches: number; quantity: number; orders: number }>(
+      `SELECT COUNT(*) AS batches,
+              COALESCE(SUM(r.quantity), 0) AS quantity,
+              COUNT(DISTINCT r.order_id) AS orders
+       FROM packing_records r
+       JOIN orders o ON o.id = r.order_id
+       WHERE substr(r.created_at, 1, 10) = ? AND o.deleted_at IS NULL`,
+      today
+    );
+    const byOrder = db.all<{ order_id: string; order_no: string; quantity: number; batches: number }>(
+      `SELECT o.id AS order_id, o.order_no, SUM(r.quantity) AS quantity, COUNT(*) AS batches
+       FROM packing_records r JOIN orders o ON o.id = r.order_id
+       WHERE substr(r.created_at, 1, 10) = ? AND o.deleted_at IS NULL
+       GROUP BY o.id, o.order_no
+       ORDER BY quantity DESC`,
+      today
+    );
+    return ok(reply, request, {
+      date: today,
+      batches: row?.batches ?? 0,
+      quantity: row?.quantity ?? 0,
+      orders: row?.orders ?? 0,
+      perOrder: byOrder.map((item) => ({
+        orderId: item.order_id,
+        orderNo: item.order_no,
+        quantity: item.quantity,
+        batches: item.batches
+      }))
+    });
+  });
+
+  // F（R12）十分钟安全撤销：仅允许撤销最近一条包装记录，且订单尚未发货。
+  app.post('/packing-records/:id/void', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const actor = request.auth!.user;
+    const record = db.get<{
+      id: string;
+      order_id: string;
+      quantity: number;
+      batch_no: number;
+      note: string;
+      created_at: string;
+      operator_id: string;
+    }>('SELECT id, order_id, quantity, batch_no, note, created_at, operator_id FROM packing_records WHERE id = ?', id);
+    if (!record) throw errors.notFound('包装记录不存在');
+    const order = getOrderOrThrow(db, record.order_id);
+    assertOrderActive(order);
+    const ageMs = Date.now() - Date.parse(record.created_at);
+    if (Number.isNaN(ageMs) || ageMs > 10 * 60_000) {
+      throw errors.invalidState('包装记录超过 10 分钟，不能安全撤销', { createdAt: record.created_at });
+    }
+    if (order.status !== 'PACKING') {
+      throw errors.invalidState('订单已开始发货，不能撤销包装记录', { status: order.status });
+    }
+    const latest = db.get<{ id: string }>(
+      'SELECT id FROM packing_records WHERE order_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+      record.order_id
+    );
+    if (latest?.id !== record.id) {
+      throw errors.invalidState('只能撤销最近一批包装记录，请先撤销后提交的批次');
+    }
+    const packed = getPacking(db, record.order_id).reduce((sum, row) => sum + row.quantity, 0);
+    db.tx(() => {
+      db.run('DELETE FROM packing_records WHERE id = ?', id);
+      addTimeline(db, {
+        orderId: record.order_id,
+        eventType: 'PACKING_VOIDED',
+        actor,
+        resourceType: 'PACKING',
+        resourceId: id,
+        quantity: record.quantity,
+        payload: { batchNo: record.batch_no, reason: '管理员十分钟内撤销', packedAfter: packed - record.quantity }
+      });
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'PACKING_VOID',
+        resourceType: 'PACKING',
+        resourceId: id,
+        result: 'SUCCESS',
+        before: {
+          orderId: record.order_id,
+          quantity: record.quantity,
+          batchNo: record.batch_no,
+          note: record.note,
+          createdAt: record.created_at
+        },
+        after: { packedQty: packed - record.quantity }
+      });
+    });
+    return ok(reply, request, {
+      id,
+      orderId: record.order_id,
+      quantity: record.quantity,
+      packedQty: packed - record.quantity
     });
   });
 }

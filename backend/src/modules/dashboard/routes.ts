@@ -3,6 +3,8 @@ import { createAuthenticate, requireAdmin } from '../../common/auth.js';
 import { ok } from '../../common/http.js';
 import { computeProfit, formatCents } from '../../common/money.js';
 import { addDays, businessDate } from '../../common/time.js';
+import { validate } from '../../common/validation.js';
+import { z } from 'zod';
 import type { AppContext } from '../../common/types.js';
 import { ORDER_STATUS_LABELS, effectiveStatus, type OrderStatus } from '../orders/service.js';
 
@@ -403,5 +405,157 @@ export async function registerDashboardRoutes(app: FastifyInstance, ctx: AppCont
   app.get('/dashboard/inventory-overview', admin, async (request, reply) => {
     const summary = buildSummary(db, request.auth!.user.id);
     return ok(reply, request, summary.inventory);
+  });
+
+  /**
+   * F（R21）经营分析：按创建时间范围与生产部门筛选，补充按期交付率、平均周期、
+   * 不良率、包装/发货量等指标；与 summary 的“全量口径”分开，避免互相影响。
+   */
+  app.get('/dashboard/analytics', admin, async (request, reply) => {
+    const query = validate(
+      z.object({
+        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        departmentId: z.string().min(1).optional()
+      }),
+      request.query
+    );
+    const to = query.to ?? businessDate();
+    const from = query.from ?? addDays(to, -29);
+    const departmentId = query.departmentId ?? null;
+    const createdRange = `substr(o.created_at, 1, 10) BETWEEN ? AND ?`;
+    const orderParams = [from, to];
+
+    const orders = db.all<{ id: string; due_date: string; created_at: string; status: string }>(
+      `SELECT o.id, o.due_date, o.created_at, o.status
+       FROM orders o
+       WHERE o.cancelled_at IS NULL AND o.deleted_at IS NULL AND ${createdRange}`,
+      ...orderParams
+    );
+    const completed = db.all<{ order_id: string; created_at: string; due_date: string; order_created: string }>(
+      `SELECT t.order_id, t.created_at, o.due_date, o.created_at AS order_created
+       FROM order_timeline t JOIN orders o ON o.id = t.order_id
+       WHERE t.event_type = 'ORDER_COMPLETED'
+         AND substr(t.created_at, 1, 10) BETWEEN ? AND ?`,
+      ...orderParams
+    );
+    const onTime = completed.filter((row) => row.created_at.slice(0, 10) <= row.due_date).length;
+    const leadDays =
+      completed.length === 0
+        ? 0
+        : Math.round(
+            (completed.reduce(
+              (sum, row) => sum + (Date.parse(row.created_at) - Date.parse(row.order_created)) / 86_400_000,
+              0
+            ) /
+              completed.length) *
+              10
+          ) / 10;
+
+    const sales = db.get<{ cents: number }>(
+      `SELECT COALESCE(SUM(oi.quantity * oi.unit_price_cents), 0) AS cents
+       FROM order_items oi JOIN orders o ON o.id = oi.order_id
+       WHERE o.cancelled_at IS NULL AND o.deleted_at IS NULL AND ${createdRange}`,
+      ...orderParams
+    );
+    const purchase = db.get<{ cents: number }>(
+      `SELECT COALESCE(SUM(pi.quantity * pi.unit_price_cents), 0) AS cents
+       FROM purchase_items pi JOIN purchase_orders po ON po.id = pi.purchase_order_id
+       JOIN orders o ON o.id = po.order_id
+       WHERE o.cancelled_at IS NULL AND o.deleted_at IS NULL AND ${createdRange}`,
+      ...orderParams
+    );
+    const productionCost = db.get<{ cents: number }>(
+      `SELECT COALESCE(SUM(p.unit_price_cents * f.qty), 0) AS cents
+       FROM production_orders p
+       JOIN orders o ON o.id = p.order_id
+       JOIN (SELECT production_order_id, SUM(quantity) AS qty FROM production_feedbacks GROUP BY production_order_id) f
+         ON f.production_order_id = p.id
+       WHERE o.cancelled_at IS NULL AND o.deleted_at IS NULL AND ${createdRange}
+         ${departmentId ? 'AND p.department_id = ?' : ''}`,
+      ...orderParams,
+      ...(departmentId ? [departmentId] : [])
+    );
+    const qc = db.get<{ inspected: number; rework: number; scrap: number }>(
+      `SELECT COALESCE(SUM(q.inspected_qty), 0) AS inspected,
+              COALESCE(SUM(CASE WHEN q.mixed_disposition = 1 THEN COALESCE(q.rework_qty, 0)
+                                WHEN q.decision = 'REWORK' THEN q.unqualified_qty ELSE 0 END), 0) AS rework,
+              COALESCE(SUM(CASE WHEN q.mixed_disposition = 1 THEN COALESCE(q.scrap_qty, 0)
+                                WHEN q.decision = 'SCRAP' THEN q.unqualified_qty ELSE 0 END), 0) AS scrap
+       FROM qc_records q JOIN production_orders p ON p.id = q.production_order_id
+       JOIN orders o ON o.id = p.order_id
+       WHERE ${createdRange} AND substr(q.created_at, 1, 10) BETWEEN ? AND ?`,
+      ...orderParams,
+      from,
+      to
+    );
+    const packing = db.get<{ qty: number }>(
+      `SELECT COALESCE(SUM(r.quantity), 0) AS qty FROM packing_records r JOIN orders o ON o.id = r.order_id
+       WHERE substr(r.created_at, 1, 10) BETWEEN ? AND ? AND o.deleted_at IS NULL`,
+      from,
+      to
+    );
+    const shipment = db.get<{ qty: number }>(
+      `SELECT COALESCE(SUM(s.quantity), 0) AS qty FROM shipment_records s JOIN orders o ON o.id = s.order_id
+       WHERE substr(s.created_at, 1, 10) BETWEEN ? AND ? AND o.deleted_at IS NULL`,
+      from,
+      to
+    );
+    const departments = db.all<{ id: string; name: string; tasks: number; produced: number }>(
+      `SELECT d.id, d.name,
+              COUNT(p.id) AS tasks,
+              COALESCE(SUM((SELECT COALESCE(SUM(f.quantity), 0) FROM production_feedbacks f
+                            WHERE f.production_order_id = p.id)), 0) AS produced
+       FROM departments d
+       LEFT JOIN production_orders p ON p.department_id = d.id
+         AND substr(p.created_at, 1, 10) BETWEEN ? AND ?
+       WHERE d.category = 'PRODUCTION'
+       GROUP BY d.id, d.name
+       ORDER BY produced DESC`,
+      from,
+      to
+    );
+
+    const salesCents = sales?.cents ?? 0;
+    const purchaseCents = purchase?.cents ?? 0;
+    const productionCents = productionCost?.cents ?? 0;
+    const profitCents = salesCents - purchaseCents - productionCents;
+    const inspected = qc?.inspected ?? 0;
+    const defective = (qc?.rework ?? 0) + (qc?.scrap ?? 0);
+    return ok(reply, request, {
+      range: { from, to, departmentId },
+      orders: {
+        created: orders.length,
+        completed: completed.length,
+        onTime,
+        onTimeRate: completed.length === 0 ? 0 : Math.round((onTime / completed.length) * 1000) / 10,
+        avgLeadDays: leadDays
+      },
+      profit: {
+        sales: formatCents(salesCents),
+        purchase: formatCents(purchaseCents),
+        production: formatCents(productionCents),
+        profit: formatCents(profitCents),
+        margin: salesCents === 0 ? '0.00' : ((profitCents / salesCents) * 100).toFixed(2),
+        salesCents,
+        profitCents
+      },
+      quality: {
+        inspected,
+        rework: qc?.rework ?? 0,
+        scrap: qc?.scrap ?? 0,
+        defectRate: inspected === 0 ? 0 : Math.round((defective / inspected) * 1000) / 10
+      },
+      execution: {
+        packingQty: packing?.qty ?? 0,
+        shipmentQty: shipment?.qty ?? 0
+      },
+      departments: departments.map((row) => ({
+        id: row.id,
+        name: row.name,
+        tasks: row.tasks,
+        produced: row.produced
+      }))
+    });
   });
 }
