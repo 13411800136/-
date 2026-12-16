@@ -1,5 +1,34 @@
 # Changelog
 
+## 修复：921–1024px 区间侧栏被隐藏且菜单按钮不显示 — 2026-12-16
+
+### 现象
+
+窗口缩到约 1000px 时，左上角没有菜单按钮，侧栏也不可见，导航无法打开；更窄或更宽都正常。
+
+### 根因
+
+`sidebar-enhancements.css`（最后加载）里残留了一段 1024px 的移动端规则，但选择器与组件不一致：
+
+- 打开状态写的是 `.sidebar.is-open`，组件实际是 `.sidebar-open`；
+- 菜单按钮写的是 `.topbar-menu-btn`，组件实际是 `.menu-button`。
+
+于是 921–1024px 区间：侧栏被该规则 `translateX(-100%)` 隐藏，却没有对应的打开规则；同时 `design.css/global.css` 的菜单按钮只在 ≤920px 显示，导致该区间既无侧栏也无入口。
+
+### 修复
+
+- 删除该段失效规则，抽屉显隐统一由 `design.css` / `global.css` 的 920px 断点负责（`.sidebar` / `.sidebar-open` / `.sidebar-scrim` / `.menu-button` 成对出现）。
+- 921–1024px 改为静态窄侧栏：`ui-enhancements.css` 与 `sidebar-enhancements.css` 只调整 `--sidebar-width: 200px`，宽度与内容偏移同源，消除原先 20px 的空隙。
+- `AppShell` 增加 `matchMedia('(max-width: 920px)')` 监听：窗口拉宽回桌面布局时自动关闭抽屉，避免残留打开状态。
+
+### 验证（Playwright 实测）
+
+| 宽度 | 侧栏 | 菜单按钮 | 点击后 |
+| --- | --- | --- | --- |
+| 1440 / 1100 | 236px 静态 | 不显示 | — |
+| 1024 / 1000 / 960 / 921 | 200px 静态，内容左对齐无空隙 | 不显示 | — |
+| 920 / 900 | 抽屉隐藏 | 显示 | 打开至 left=0，遮罩可关闭；拉宽窗口自动关闭 |
+
 ## F 补全第七批 — 2026-12-16（R02 多供应商）
 
 ### 数据与接口

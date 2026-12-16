@@ -379,14 +379,9 @@
 
 /* 平板横屏(1024px)优化 */
 @media (min-width: 769px) and (max-width: 1024px) {
-  /* 侧边栏可能需要收起,但保留导航功能 */
-  .sidebar {
-    width: 200px;
-  }
-
-  /* 内容区域适应窄侧边栏 */
-  .main-content {
-    margin-left: 200px;
+  /* 只调整变量，宽度与内容偏移都从 --sidebar-width 派生，避免出现 20px 空隙 */
+  :root {
+    --sidebar-width: 200px;
   }
 }
 

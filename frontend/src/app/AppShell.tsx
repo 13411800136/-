@@ -110,6 +110,16 @@ export function AppShell() {
     setOpen(false);
   }, [location.pathname]);
 
+  // 窗口拉宽回到桌面布局时关闭抽屉，避免残留遮罩或“打开状态”与静态侧栏冲突
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 920px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setOpen(false);
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
   useEffect(() => {
     if (user?.role !== 'ADMIN') return;
     let active = true;

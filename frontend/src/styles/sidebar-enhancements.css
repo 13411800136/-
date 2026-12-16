@@ -93,57 +93,18 @@
   letter-spacing: 0.1em;
 }
 
-/* ---------------- 移动端侧边栏 ---------------- */
+/* 说明：移动端抽屉的显示/隐藏统一由 design.css 与 global.css 的 920px 断点负责，
+   这里的旧规则曾用 .sidebar.is-open / .topbar-menu-btn（与组件实际的 .sidebar-open /
+   .menu-button 不一致），导致 921–1024px 区间侧栏被隐藏却没有打开入口。
+   该断点已删除；本文件只保留宽度与视觉微调。 */
 
-@media (max-width: 1024px) {
-  /* 侧边栏默认隐藏 */
-  .sidebar {
-    transform: translateX(-100%);
-    transition: transform 0.3s ease;
-  }
-
-  /* 侧边栏打开状态 */
-  .sidebar.is-open {
-    transform: translateX(0);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.3);
-  }
-
-  /* 显示关闭按钮 */
-  .sidebar-close {
-    display: flex;
-  }
-
-  /* 遮罩层 */
-  .sidebar-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 39;
-    background: rgba(20, 33, 29, 0.6);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-  }
-
-  .sidebar-scrim.is-visible {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  /* 主内容区域不需要margin */
-  .main-content {
-    margin-left: 0;
-  }
-
-  /* 顶栏显示菜单按钮 */
-  .topbar-menu-btn {
-    display: flex !important;
-  }
-}
-
-/* 平板横屏(1024px以下但大于768px)适度收窄 */
+/* 平板横屏(1024px以下但大于768px)适度收窄：同时调整侧栏宽度与内容偏移，避免错位 */
 @media (min-width: 769px) and (max-width: 1024px) {
+  :root {
+    --sidebar-width: 200px;
+  }
+
   .sidebar {
-    width: 220px;
     padding: 20px 14px 14px;
   }
 
