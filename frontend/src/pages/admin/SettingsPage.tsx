@@ -4,6 +4,7 @@ import {
   Archive,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Database,
   FolderCog,
@@ -80,6 +81,7 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const storage = useAsync<StorageInfo>(() => api.get('/settings/storage'), []);
   const [archiveDir, setArchiveDir] = useState('');
+  const [openPath, setOpenPath] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { key, renew } = useIntentKey('settings-storage-');
@@ -287,19 +289,38 @@ export function SettingsPage() {
           {PATH_ITEMS.map((item) => {
             const Icon = item.icon;
             const value = data[item.key];
+            const expanded = openPath === item.key;
             return (
-              <div key={item.key} className="storage-path-row">
-                <span className="storage-path-icon">
-                  <Icon size={16} />
-                </span>
-                <div className="storage-path-copy">
-                  <strong>{item.label}</strong>
-                  <small>{item.note}</small>
-                  <code>{value}</code>
-                </div>
-                <button type="button" className="icon-button" onClick={() => void copy(value)} aria-label={`复制${item.label}路径`} title="复制路径">
-                  <Copy size={14} />
+              <div key={item.key} className={`storage-path-row${expanded ? ' is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="storage-path-head"
+                  aria-expanded={expanded}
+                  onClick={() => setOpenPath(expanded ? null : item.key)}
+                >
+                  <span className="storage-path-icon">
+                    <Icon size={16} />
+                  </span>
+                  <span className="storage-path-copy">
+                    <strong>{item.label}</strong>
+                    <small>{item.note}</small>
+                  </span>
+                  <ChevronDown size={16} className="storage-path-chevron" aria-hidden="true" />
                 </button>
+                {expanded ? (
+                  <div className="storage-path-detail">
+                    <code title={value}>{value}</code>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      onClick={() => void copy(value)}
+                      aria-label={`复制${item.label}路径`}
+                      title="复制路径"
+                    >
+                      <Copy size={14} />
+                    </button>
+                  </div>
+                ) : null}
               </div>
             );
           })}
