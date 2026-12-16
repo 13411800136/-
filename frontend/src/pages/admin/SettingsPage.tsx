@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Archive,
@@ -21,7 +21,18 @@ import { api, errorMessage } from '../../lib/api';
 import { STYLE_PRESETS, useTheme, type ThemeMode } from '../../app/ThemeContext';
 import { fmtDateTime } from '../../lib/format';
 import { useAsync, useDocumentTitle, useIntentKey } from '../../lib/hooks';
-import { Button, Card, ErrorState, Field, LoadingState, PageHeader, SectionTitle, useToast } from '../../components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  ErrorState,
+  Field,
+  LoadingState,
+  PageHeader,
+  SectionTitle,
+  Select,
+  useToast
+} from '../../components/ui';
 import '../../styles/settings.css';
 
 interface ArchiveFile {
@@ -100,6 +111,75 @@ export function SettingsPage() {
       toast.success('已生成报表', `${label} · ${format.toUpperCase()}`);
     } catch (reason) {
       toast.error('导出失败', errorMessage(reason));
+    }
+  };
+
+  const [importEntity, setImportEntity] = useState<'customers' | 'suppliers' | 'parts'>('customers');
+  const [importPreview, setImportPreview] = useState<{
+    label: string;
+    total: number;
+    validCount: number;
+    invalidCount: number;
+    rows: Array<{ rowNumber: number; values: Record<string, string>; errors: string[] }>;
+  } | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const { key: importKey, renew: renewImportKey } = useIntentKey('master-import-');
+
+  const downloadTemplate = async () => {
+    try {
+      const { blob, filename } = await api.download(`/imports/template/${importEntity}`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      toast.error('模板下载失败', errorMessage(reason));
+    }
+  };
+
+  const previewImport = async (file: File) => {
+    setImportError(null);
+    setImportBusy(true);
+    try {
+      const result = await api.upload<typeof importPreview>(`/imports/preview/${importEntity}`, file);
+      setImportPreview(result);
+      if (result && result.invalidCount > 0) {
+        toast.error('存在不合法的行', `共 ${result.invalidCount} 行需要修正后再导入`);
+      } else if (result) {
+        toast.success('校验通过', `共 ${result.validCount} 行，可确认导入`);
+      }
+    } catch (reason) {
+      setImportError(errorMessage(reason));
+      setImportPreview(null);
+    } finally {
+      setImportBusy(false);
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importPreview || importPreview.invalidCount > 0) return;
+    setImportBusy(true);
+    setImportError(null);
+    try {
+      const result = await api.post<{ created: number; label: string }>(
+        `/imports/${importEntity}/confirm`,
+        { rows: importPreview.rows.map((row) => ({ values: row.values })) },
+        importKey
+      );
+      toast.success('导入完成', `已写入 ${result.created} 条${result.label}`);
+      setImportPreview(null);
+      renewImportKey();
+    } catch (reason) {
+      setImportError(errorMessage(reason));
+    } finally {
+      setImportBusy(false);
     }
   };
 
@@ -331,6 +411,102 @@ export function SettingsPage() {
               </div>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card>
+        <SectionTitle
+          title="批量导入"
+          hint="下载模板 → 填写 → 上传预览 → 确认导入；校验不通过的行不会写入，整批要么全成功要么全失败。"
+        />
+        <div className="stack">
+          <div className="filter-bar">
+            <Select
+              value={importEntity}
+              onChange={(event) => {
+                setImportEntity(event.target.value as 'customers' | 'suppliers' | 'parts');
+                setImportPreview(null);
+                setImportError(null);
+              }}
+              aria-label="选择导入对象"
+            >
+              <option value="customers">客户</option>
+              <option value="suppliers">供应商</option>
+              <option value="parts">配件</option>
+            </Select>
+            <Button variant="secondary" size="sm" onClick={() => void downloadTemplate()}>
+              下载模板
+            </Button>
+            <Button
+              size="sm"
+              loading={importBusy}
+              onClick={() => importInputRef.current?.click()}
+            >
+              选择 xlsx 预览
+            </Button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void previewImport(file);
+              }}
+            />
+            {importPreview ? (
+              <Button
+                size="sm"
+                variant="dark"
+                loading={importBusy}
+                disabled={importPreview.invalidCount > 0}
+                onClick={() => void confirmImport()}
+              >
+                确认导入 {importPreview.validCount} 行
+              </Button>
+            ) : null}
+          </div>
+          {importError ? <Alert tone="danger">{importError}</Alert> : null}
+          {importPreview ? (
+            <>
+              <p className="muted-note">
+                {importPreview.label}：共 {importPreview.total} 行，通过 {importPreview.validCount} 行，
+                不通过 {importPreview.invalidCount} 行。
+              </p>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>行号</th>
+                      <th>编码</th>
+                      <th>名称</th>
+                      <th>状态</th>
+                      <th>说明</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importPreview.rows.map((row) => (
+                      <tr key={row.rowNumber}>
+                        <td className="num">{row.rowNumber}</td>
+                        <td>{row.values.code}</td>
+                        <td>{row.values.name}</td>
+                        <td>
+                          {row.errors.length === 0 ? (
+                            <span className="soft-badge soft-badge-ok">通过</span>
+                          ) : (
+                            <span className="soft-badge soft-badge-warn">不通过</span>
+                          )}
+                        </td>
+                        <td className={row.errors.length ? 'negative' : ''}>{row.errors.join('；') || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <p className="muted-note">尚未选择文件。模板中的“示例”行请删除或替换为真实数据。</p>
+          )}
         </div>
       </Card>
     </div>

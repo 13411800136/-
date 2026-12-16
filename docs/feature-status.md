@@ -24,7 +24,7 @@
 | R15 利润 | M + v1.4 | **已验收** | `common/money.ts`、`orders/service.ts`、`modules/finance/routes.ts` | `money.test.ts`、`order-flow.test.ts`（878.00 / 70.24%）、`inline-master-qc-finance.test.ts` | 预计利润；新增订单流水页实时汇总；无电镀成本；非财务结算 |
 | R16 时间线与状态 | M + F | **已验收** | `common/events.ts`、`orders/service.ts` | `order-flow.test.ts`（13 事件、9 阶段）、`f-packing-shipment-analytics.test.ts`（投影）、E2E 截图 | 直接 PATCH 状态 409；电镀 N/A；新增阶段投影：每段进入/离开时间、停留时长、瓶颈与返工次数 |
 | R17 附件 | M + F | **已验收** | `modules/attachments/routes.ts` | `export-attachment.test.ts`、`f-extensions.test.ts`（PNG/伪装/越权）、`f-multilevel.test.ts`（软删除/多层级/清理） | PDF/PNG/JPG≤20MB；多层级（订单/采购单/生产任务）、软删除与按保留期清理已完成 |
-| R18 导入 | M | **不适用** | 无导入接口；基础数据页面维护 | 范围表 M 允许不提供；README/PRD 说明 | F 导入未选做；不提供空壳 |
+| R18 导入 | M（不适用）+ F | **F 已验收** | `modules/imports/routes.ts`、`SettingsPage.tsx` | `f-import.test.ts` | M 仍不要求导入；F 提供客户/供应商/配件 xlsx 模板、逐行预览校验与事务确认导入 |
 | R19 导出 | M + F | **已验收** | `modules/exports/routes.ts`、`modules/exports/reports.ts` | `export-attachment.test.ts`、`f-reports.test.ts`（四报表 × 三格式）、`audit-fixes.test.ts` | 订单/库存/采购/生产/质检/发货；xlsx、docx、pdf；导出历史含报表、格式与行数 |
 | R20 通知 | M + F + v1.6/v1.19 | **已验收** | `common/events.ts`、`modules/notifications/routes.ts`、`reminders.ts`、`server.ts` 调度 | `order-flow.test.ts`、`notifications-dashboard.test.ts`、`notifications-archive.test.ts`、`f-multilevel.test.ts`（分类/补执行） | 关键事件通知；未读一致；分类（业务/交期/系统）筛选与分类未读计数；交期提醒每日去重 + 启动与定时间隔补执行 |
 | R21 看板 | M + v1.4/v1.6 + F | **已验收** | `modules/dashboard/routes.ts`、`DashboardPage.tsx`、`FinancePage.tsx` | `notifications-dashboard.test.ts`、`f-packing-shipment-analytics.test.ts`（分析筛选） | 真实数据；归档单不计入；新增经营分析：时间范围/生产部门筛选、按期交付率、平均周期、不良率、区间利润、今日包装 |
@@ -154,7 +154,8 @@
 | R22 F 异常处理闭环 | 是 | **已验收** | 分类筛选；受理/解决填写结论；预计处理时间（受理时填写，可更新，超期标记）；通知上报人；审计留痕 | `f-multilevel.test.ts`、`notifications-dashboard.test.ts`、`audit-fixes.test.ts` |
 | R23 F 审计管理增强 | 是 | **已验收** | 资源/结果/关键词/操作者/动作前缀/时间范围组合检索；前后值脱敏；CSV（BOM）与 XLSX 批量导出；保留策略查询与清理（≥30 天，清理留痕） | `f-account-audit.test.ts` |
 | R16 F 阶段投影扩展 | 是 | **已验收** | `GET /orders/:id/stage-projection`：九阶段每段的进入/离开时间、停留时长、当前阶段、最耗时瓶颈、返工次数；订单详情新增“阶段耗时投影”卡片 | `f-packing-shipment-analytics.test.ts` |
-| R02/R03/R04/R05/R06/R08/R11/R13/R14/R15/R18/R24/R25/R26/R27 的 F | 否 | 未选做 | 多产品、多采购、批次到货、电镀、多供应商、导入、持久队列等均未实现 | 不提供入口，避免空壳 |
+| R18 F Excel 导入 | 是 | **已验收** | 客户/供应商/配件三类模板；上传预览逐行校验（必填、长度、编码规则、文件内重复、库内重复）；确认导入事务化、全有或全无、幂等与审计 | `f-import.test.ts` |
+| R02/R03/R04/R05/R06/R08/R11/R13/R14/R15/R24/R25/R26/R27 的 F | 否 | 未选做 | 多产品、多采购、批次到货、电镀、多供应商、持久队列等均未实现 | 不提供入口，避免空壳 |
 
 ## 3. 未执行/未验收清单
 

@@ -29,6 +29,7 @@ import { registerMessageRoutes } from './modules/messages/routes.js';
 import { registerFinanceRoutes } from './modules/finance/routes.js';
 import { registerArchiveRoutes } from './modules/archive/routes.js';
 import { registerSettingsRoutes } from './modules/settings/routes.js';
+import { registerImportRoutes } from './modules/imports/routes.js';
 import type { AppContext } from './common/types.js';
 import type { AppConfig } from './config.js';
 import type { AppDatabase } from './db/database.js';
@@ -135,6 +136,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await registerFinanceRoutes(api, ctx);
   await registerArchiveRoutes(api, ctx);
   await registerSettingsRoutes(api, ctx);
+  await registerImportRoutes(api, ctx);
   await registerSearchRoutes(api, ctx);
     },
     { prefix: '/api/v1' }
