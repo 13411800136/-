@@ -5,11 +5,12 @@ import PDFDocument from 'pdfkit';
 import {
   AlignmentType,
   Document,
-  HeadingLevel,
   Packer,
+  PageOrientation,
   Paragraph,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   WidthType
@@ -101,12 +102,21 @@ export async function buildXlsx(spec: ReportSpec): Promise<Buffer> {
 }
 
 export async function buildDocx(spec: ReportSpec): Promise<Buffer> {
+  // A4 横向可用宽度（twips）：16838 - 左右页边距 720 * 2；与 PDF 版式保持一致
+  const usableWidth = 15398;
+  const weightSum = spec.columns.reduce((sum, column) => sum + (column.width ?? 12), 0);
+  const columnWidths = spec.columns.map((column) =>
+    Math.max(900, Math.round(((column.width ?? 12) / weightSum) * usableWidth))
+  );
+  const widthDelta = usableWidth - columnWidths.reduce((sum, width) => sum + width, 0);
+  columnWidths[columnWidths.length - 1] = (columnWidths[columnWidths.length - 1] ?? 720) + widthDelta;
+  const bodyFontSize = spec.columns.length > 8 ? 16 : 18;
   const headerRow = new TableRow({
     tableHeader: true,
     children: spec.columns.map(
-      (column) =>
+      (column, index) =>
         new TableCell({
-          width: { size: column.width ? column.width * 60 : 1200, type: WidthType.DXA },
+          width: { size: columnWidths[index] ?? 720, type: WidthType.DXA },
           children: [new Paragraph({ children: [new TextRun({ text: column.header, bold: true, size: 18 })] })]
         })
     )
@@ -115,9 +125,12 @@ export async function buildDocx(spec: ReportSpec): Promise<Buffer> {
     (row) =>
       new TableRow({
         children: spec.columns.map(
-          (column) =>
+          (column, index) =>
             new TableCell({
-              children: [new Paragraph({ children: [new TextRun({ text: cellText(row[column.key]), size: 18 })] })]
+              width: { size: columnWidths[index] ?? 720, type: WidthType.DXA },
+              children: [
+                new Paragraph({ children: [new TextRun({ text: cellText(row[column.key]), size: bodyFontSize })] })
+              ]
             })
         )
       })
@@ -127,9 +140,18 @@ export async function buildDocx(spec: ReportSpec): Promise<Buffer> {
     title: spec.title,
     sections: [
       {
-        properties: {},
+        properties: {
+          page: {
+            // docx 会按 orientation 交换宽高，这里传纵向尺寸，最终得到 A4 横向
+            size: { orientation: PageOrientation.LANDSCAPE, width: 11906, height: 16838 },
+            margin: { top: 720, bottom: 720, left: 720, right: 720 }
+          }
+        },
         children: [
-          new Paragraph({ text: spec.title, heading: HeadingLevel.HEADING_1 }),
+          new Paragraph({
+            children: [new TextRun({ text: spec.title, bold: true, size: 32, color: '111111' })],
+            spacing: { after: 120 }
+          }),
           new Paragraph({
             children: [
               new TextRun({
@@ -144,7 +166,12 @@ export async function buildDocx(spec: ReportSpec): Promise<Buffer> {
             ],
             alignment: AlignmentType.LEFT
           }),
-          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [headerRow, ...bodyRows] })
+          new Table({
+            width: { size: usableWidth, type: WidthType.DXA },
+            columnWidths,
+            layout: TableLayoutType.FIXED,
+            rows: [headerRow, ...bodyRows]
+          })
         ]
       }
     ]
@@ -170,14 +197,16 @@ export async function buildPdf(spec: ReportSpec): Promise<Buffer> {
   const fontSize = spec.columns.length > 8 ? 7 : 8;
 
   const drawHeader = () => {
+    // 固定行基线：text() 会推进 doc.y，若不保存会导致同一行的单元格逐列下移
+    const rowY = doc.y;
     let x = margin;
     for (let index = 0; index < spec.columns.length; index += 1) {
       const columnWidth = widths[index] ?? 0;
-      doc.rect(x, doc.y, columnWidth, rowHeight).strokeColor('#cccccc').stroke();
+      doc.rect(x, rowY, columnWidth, rowHeight).strokeColor('#cccccc').stroke();
       doc
         .fontSize(fontSize)
         .fillColor('#222222')
-        .text(spec.columns[index]!.header, x + 2, doc.y + 4, {
+        .text(spec.columns[index]!.header, x + 2, rowY + 4, {
           width: columnWidth - 4,
           align: 'left',
           ellipsis: true,
@@ -185,7 +214,7 @@ export async function buildPdf(spec: ReportSpec): Promise<Buffer> {
         });
       x += columnWidth;
     }
-    doc.y += rowHeight;
+    doc.y = rowY + rowHeight;
   };
 
   doc.fontSize(16).fillColor('#111111').text(spec.title, margin, doc.y, { width: pageWidth });
@@ -210,14 +239,15 @@ export async function buildPdf(spec: ReportSpec): Promise<Buffer> {
       doc.addPage();
       drawHeader();
     }
+    const rowY = doc.y;
     let x = margin;
     for (let index = 0; index < spec.columns.length; index += 1) {
       const columnWidth = widths[index] ?? 0;
-      doc.rect(x, doc.y, columnWidth, rowHeight).strokeColor('#e5e5e5').stroke();
+      doc.rect(x, rowY, columnWidth, rowHeight).strokeColor('#e5e5e5').stroke();
       doc
         .fontSize(fontSize)
         .fillColor('#333333')
-        .text(cellText(row[spec.columns[index]!.key]), x + 2, doc.y + 4, {
+        .text(cellText(row[spec.columns[index]!.key]), x + 2, rowY + 4, {
           width: columnWidth - 4,
           align: 'left',
           ellipsis: true,
@@ -225,7 +255,7 @@ export async function buildPdf(spec: ReportSpec): Promise<Buffer> {
         });
       x += columnWidth;
     }
-    doc.y += rowHeight;
+    doc.y = rowY + rowHeight;
   }
 
   const range = doc.bufferedPageRange();
