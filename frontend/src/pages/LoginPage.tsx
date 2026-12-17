@@ -14,7 +14,7 @@ import {
   UserRound
 } from 'lucide-react';
 import { useAuth, homeForRole } from '../app/AuthContext';
-import { api, errorMessage } from '../lib/api';
+import { api, errorMessage, ApiError } from '../lib/api';
 import type { DemoAccount, Role } from '../lib/types';
 
 const ROLE_META: Record<Role, { label: string; icon: typeof UserRound }> = {
@@ -115,7 +115,12 @@ export function LoginPage() {
       const target = state?.from && state.from !== '/login' ? state.from : homeForRole(user.role);
       navigate(target, { replace: true });
     } catch (reason) {
-      setError(errorMessage(reason));
+      const details = reason instanceof ApiError ? (reason.details as { deviceId?: string } | undefined) : undefined;
+      setError(
+        details?.deviceId
+          ? `${errorMessage(reason)}\n设备标识：${details.deviceId}`
+          : errorMessage(reason)
+      );
     } finally {
       setLoading(false);
     }
@@ -200,7 +205,7 @@ export function LoginPage() {
 
           <form className="auth-card" onSubmit={submit} noValidate>
             {error ? (
-              <div className="auth-flash" role="alert">
+              <div className="auth-flash" role="alert" style={{ whiteSpace: 'pre-line' }}>
                 {error}
               </div>
             ) : null}

@@ -1,5 +1,32 @@
 # Changelog
 
+## R01 受控设备 + R12 五类记录撤销 + 接单修复 — 2026-12-17
+
+### 修复：生产端「未绑定生产部门」误报
+
+- 根因：`GET /tablet/production/ready-orders` 只返回部门名称 `department`，前端读取 `departmentId` 永远为空，导致已绑定部门的账号接单时也提示“未绑定”。
+- 修复：接口同时返回 `departmentId` 与 `department`；新增断言测试，页面不再误报。
+
+### 新增：R01 受控设备（矩阵中的可选能力）
+
+- 迁移 `013_device_control.sql`：`users.device_control_enabled`、`sessions.device_id`、`device_bindings` 表。
+- 登录：开启受控后必须携带 `X-Device-Id`；未登记设备返回 403 并回传设备标识；登录设备写入会话。
+- 管理：`GET/POST/DELETE /users/:id/devices` 登记、撤销设备；`PATCH /users/:id` 支持 `deviceControlEnabled`；撤销设备即时失效该设备会话。
+- 页面：员工编辑弹窗新增「受控设备」面板（开关、设备列表、登记、撤销）；登录页报错直接显示可复制的设备标识。
+- 测试：`device-control.test.ts` 覆盖未登记拒绝、登记放行、撤销失效会话、关闭后任意设备可登录、非管理员拒绝。
+
+### 新增：R12 撤销扩展到五类记录
+
+- 新增 `POST /arrivals/:id/void`、`POST /production-feedbacks/:id/void`、`POST /qc-records/:id/void`，与既有包装/发货撤销统一规则：仅最近一条、10 分钟内、状态匹配；写时间线与审计，数量回退。
+- 订单详情：到货/生产反馈/质检记录行在十分钟内显示「撤销」入口。
+- 测试：`f-void-ext.test.ts` 覆盖最近一条限制、状态不匹配（已进入生产/质检/已处置）、非管理员 403。
+
+### 验证
+
+- 后端 **126 / 126**（新增 10 个用例）
+- 端到端 **5 / 5**
+- 类型检查与构建通过；服务重启后 ready 200
+
 ## 答辩 Word 文档 — 2026-12-17
 
 - 新增 `docs/答辩/厂序-答辩文档.docx`：15 页 A4，封面、目录、九章正文与附录，含 5 张界面截图。

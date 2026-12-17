@@ -64,6 +64,7 @@ interface UserRow {
   departmentName: string | null;
   departmentCategory: string | null;
   active: boolean;
+  deviceControlEnabled?: boolean;
   createdAt: string;
 }
 interface DepartmentRow {
@@ -761,8 +762,82 @@ function UserEditModal({
   const [departmentId, setDepartmentId] = useState(user.departmentId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deviceControl, setDeviceControl] = useState(Boolean(user.deviceControlEnabled));
+  const [devices, setDevices] = useState<
+    Array<{ id: string; deviceId: string; label: string; status: string; lastSeenAt: string }>
+  >([]);
+  const [newDeviceId, setNewDeviceId] = useState('');
+  const [newDeviceLabel, setNewDeviceLabel] = useState('');
+  const [deviceBusy, setDeviceBusy] = useState(false);
   const category = role === 'ADMIN' ? null : role;
   const options = departments.filter((department) => department.active && department.category === category);
+
+  const loadDevices = () => {
+    api
+      .get<{ deviceControlEnabled: boolean; items: typeof devices }>(`/users/${user.id}/devices`)
+      .then((data) => {
+        setDeviceControl(data.deviceControlEnabled);
+        setDevices(data.items);
+      })
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    loadDevices();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id]);
+
+  const toggleDeviceControl = async () => {
+    const next = !deviceControl;
+    setDeviceBusy(true);
+    setError(null);
+    try {
+      await api.patch(`/users/${user.id}`, { deviceControlEnabled: next });
+      setDeviceControl(next);
+      toast.success(
+        next ? '已启用受控设备' : '已关闭受控设备',
+        next ? '该账号只允许在已登记设备登录，旧会话已失效' : '该账号恢复为任意设备可登录'
+      );
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
+  const registerDevice = async () => {
+    if (newDeviceId.trim().length < 8) return setError('设备标识至少 8 位，可从登录页报错信息中复制');
+    setDeviceBusy(true);
+    setError(null);
+    try {
+      await api.post(`/users/${user.id}/devices`, {
+        deviceId: newDeviceId.trim(),
+        label: newDeviceLabel.trim()
+      });
+      setNewDeviceId('');
+      setNewDeviceLabel('');
+      toast.success('设备已登记', '该设备现在可以登录此账号');
+      loadDevices();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
+  const revokeDevice = async (deviceId: string) => {
+    setDeviceBusy(true);
+    setError(null);
+    try {
+      await api.delete(`/users/${user.id}/devices/${encodeURIComponent(deviceId)}`);
+      toast.success('设备已撤销', '该设备上的登录会话已同时失效');
+      loadDevices();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
 
   const save = async () => {
     setError(null);
@@ -854,6 +929,68 @@ function UserEditModal({
         <p className="muted-note">
           已下发给旧部门的任务不会自动转移：请让原部门处理，或用管理员账号在订单详情中代报生产反馈。
         </p>
+
+        <div className="device-control">
+          <div className="device-control-head">
+            <div>
+              <strong>受控设备</strong>
+              <small>开启后，该账号只能在已登记设备上登录；开启/关闭会立即撤销旧会话。</small>
+            </div>
+            <Button
+              size="sm"
+              variant={deviceControl ? 'secondary' : 'ghost'}
+              loading={deviceBusy}
+              onClick={() => void toggleDeviceControl()}
+            >
+              {deviceControl ? '关闭受控' : '启用受控'}
+            </Button>
+          </div>
+          {deviceControl ? (
+            <>
+              {devices.length ? (
+                <ul className="device-list">
+                  {devices.map((device) => (
+                    <li key={device.id}>
+                      <code title={device.deviceId}>{device.deviceId.slice(0, 12)}…</code>
+                      <span>{device.label || '未命名设备'}</span>
+                      <span className={device.status === 'ACTIVE' ? 'device-state is-active' : 'device-state'}>
+                        {device.status === 'ACTIVE' ? '使用中' : '已撤销'}
+                      </span>
+                      {device.status === 'ACTIVE' ? (
+                        <button
+                          type="button"
+                          className="device-revoke"
+                          onClick={() => void revokeDevice(device.deviceId)}
+                        >
+                          撤销
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted-note">尚未登记设备。用户登录失败时会显示设备标识，复制到下方即可登记。</p>
+              )}
+              <div className="device-add">
+                <TextInput
+                  value={newDeviceId}
+                  onChange={(event) => setNewDeviceId(event.target.value)}
+                  placeholder="设备标识（登录报错中可复制）"
+                  maxLength={128}
+                />
+                <TextInput
+                  value={newDeviceLabel}
+                  onChange={(event) => setNewDeviceLabel(event.target.value)}
+                  placeholder="设备名称，如：车间一号平板"
+                  maxLength={40}
+                />
+                <Button size="sm" loading={deviceBusy} onClick={() => void registerDevice()}>
+                  登记
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </div>
       </div>
     </Modal>
   );

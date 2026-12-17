@@ -341,7 +341,9 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
 
   app.get('/tablet/production/ready-orders', production, async (request, reply) => {
     const actor = request.auth!.user;
-    if (!actor.departmentId) return ok(reply, request, { items: [] });
+    if (!actor.departmentId) {
+      return ok(reply, request, { items: [], departmentId: null, department: null });
+    }
     const rows = db.all<{
       order_id: string;
       order_no: string;
@@ -382,7 +384,11 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
         remaining: Math.max(0, row.quantity + row.rejected - row.assigned)
       }))
       .filter((row) => row.remaining > 0);
-    return ok(reply, request, { items, department: department?.name ?? null });
+    return ok(reply, request, {
+      items,
+      departmentId: actor.departmentId,
+      department: department?.name ?? null
+    });
   });
 
   app.get('/tablet/production/my-tasks', production, async (request, reply) => {
@@ -551,6 +557,79 @@ export async function registerProductionRoutes(app: FastifyInstance, ctx: AppCon
     );
     reply.header('Idempotent-Replayed', String(result.replayed));
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
+  });
+
+  // F（R12）十分钟安全撤销：撤销最近一条生产反馈，数量回退；订单必须仍在生产中。
+  app.post('/production-feedbacks/:id/void', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const actor = request.auth!.user;
+    const record = db.get<{
+      id: string;
+      production_order_id: string;
+      quantity: number;
+      note: string;
+      created_at: string;
+      operator_id: string;
+    }>(
+      'SELECT id, production_order_id, quantity, note, created_at, operator_id FROM production_feedbacks WHERE id = ?',
+      id
+    );
+    if (!record) throw errors.notFound('生产反馈不存在');
+    const task = db.get<{ id: string; order_id: string }>(
+      'SELECT id, order_id FROM production_orders WHERE id = ?',
+      record.production_order_id
+    );
+    if (!task) throw errors.notFound('生产任务不存在');
+    const order = getOrderOrThrow(db, task.order_id);
+    assertOrderActive(order);
+    const ageMs = Date.now() - Date.parse(record.created_at);
+    if (Number.isNaN(ageMs) || ageMs > 10 * 60_000) {
+      throw errors.invalidState('生产反馈超过 10 分钟，不能安全撤销', { createdAt: record.created_at });
+    }
+    if (order.status !== 'IN_PRODUCTION') {
+      throw errors.invalidState('订单已进入质检/包装阶段，不能撤销生产反馈', { status: order.status });
+    }
+    const latest = db.get<{ id: string }>(
+      'SELECT id FROM production_feedbacks WHERE production_order_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+      record.production_order_id
+    );
+    if (latest?.id !== record.id) {
+      throw errors.invalidState('只能撤销最近一条生产反馈，请先撤销后提交的记录');
+    }
+    const producedBefore = db.get<{ qty: number | null }>(
+      'SELECT COALESCE(SUM(quantity), 0) AS qty FROM production_feedbacks WHERE production_order_id = ?',
+      record.production_order_id
+    )?.qty ?? 0;
+    const producedAfter = producedBefore - record.quantity;
+    db.tx(() => {
+      db.run('DELETE FROM production_feedbacks WHERE id = ?', id);
+      addTimeline(db, {
+        orderId: task.order_id,
+        eventType: 'PRODUCTION_FEEDBACK_VOIDED',
+        actor,
+        resourceType: 'PRODUCTION_FEEDBACK',
+        resourceId: id,
+        quantity: record.quantity,
+        payload: { taskId: record.production_order_id, producedAfter }
+      });
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'PRODUCTION_FEEDBACK_VOID',
+        resourceType: 'PRODUCTION_FEEDBACK',
+        resourceId: id,
+        result: 'SUCCESS',
+        before: {
+          taskId: record.production_order_id,
+          quantity: record.quantity,
+          note: record.note,
+          operatorId: record.operator_id,
+          createdAt: record.created_at
+        },
+        after: { producedAfter }
+      });
+    });
+    return ok(reply, request, { id, producedAfter });
   });
 
   app.get('/orders/:id/production', admin, async (request, reply) => {

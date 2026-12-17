@@ -82,7 +82,8 @@ const userPatch = z.object({
   departmentId: z.string().min(1).nullable().optional(),
   active: z.boolean().optional(),
   role: z.enum(['ADMIN', 'LOGISTICS', 'PRODUCTION', 'QC', 'PACKING']).optional(),
-  password: z.string().min(8, '密码至少 8 位').max(72, '密码最多 72 位').optional()
+  password: z.string().min(8, '密码至少 8 位').max(72, '密码最多 72 位').optional(),
+  deviceControlEnabled: z.boolean().optional()
 });
 
 function isUniqueViolation(error: unknown): boolean {
@@ -555,6 +556,7 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
     }
     const rows = db.all<Record<string, unknown>>(
       `SELECT u.id, u.username, u.display_name, u.role, u.department_id, u.active, u.created_at,
+              u.device_control_enabled,
               d.name AS department_name, d.category AS department_category
        FROM users u LEFT JOIN departments d ON d.id = u.department_id
        ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
@@ -571,6 +573,7 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
         departmentName: row.department_name,
         departmentCategory: row.department_category,
         active: row.active === 1,
+        deviceControlEnabled: row.device_control_enabled === 1,
         createdAt: row.created_at
       }))
     });
@@ -736,14 +739,23 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
         sets.push('role = ?');
         params.push(nextRole);
       }
-      if (patch.active === false || patch.password !== undefined || (patch.role !== undefined && patch.role !== before.role)) {
+      if (patch.deviceControlEnabled !== undefined) {
+        sets.push('device_control_enabled = ?');
+        params.push(patch.deviceControlEnabled ? 1 : 0);
+      }
+      const invalidateSessions =
+        patch.active === false ||
+        patch.password !== undefined ||
+        (patch.role !== undefined && patch.role !== before.role) ||
+        (patch.deviceControlEnabled !== undefined && patch.deviceControlEnabled !== (before.device_control_enabled === 1));
+      if (invalidateSessions) {
         sets.push('session_version = session_version + 1');
       }
       sets.push('updated_at = ?');
       params.push(nowIso());
       params.push(id);
       db.run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, ...params);
-      if (patch.active === false || patch.password !== undefined || (patch.role !== undefined && patch.role !== before.role)) {
+      if (invalidateSessions) {
         db.run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', nowIso(), id);
       }
       const after = db.get<Record<string, unknown>>('SELECT * FROM users WHERE id = ?', id);
@@ -787,6 +799,136 @@ export async function registerMasterRoutes(app: FastifyInstance, ctx: AppContext
       after: { username: target.username, revoked: Number(result.changes ?? 0) }
     });
     return ok(reply, request, { id, revoked: Number(result.changes ?? 0) });
+  });
+
+  // F（R01）受控设备：查看、登记、撤销
+  app.get('/users/:id/devices', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const target = db.get<{ id: string; device_control_enabled: number }>(
+      'SELECT id, device_control_enabled FROM users WHERE id = ?',
+      id
+    );
+    if (!target) throw errors.notFound('员工账号不存在');
+    const rows = db.all<{
+      id: string;
+      device_id: string;
+      label: string;
+      status: string;
+      first_seen_at: string;
+      last_seen_at: string;
+      revoked_at: string | null;
+    }>(
+      `SELECT id, device_id, label, status, first_seen_at, last_seen_at, revoked_at
+       FROM device_bindings WHERE user_id = ? ORDER BY status, last_seen_at DESC`,
+      id
+    );
+    return ok(reply, request, {
+      deviceControlEnabled: target.device_control_enabled === 1,
+      items: rows.map((row) => ({
+        id: row.id,
+        deviceId: row.device_id,
+        label: row.label,
+        status: row.status,
+        firstSeenAt: row.first_seen_at,
+        lastSeenAt: row.last_seen_at,
+        revokedAt: row.revoked_at
+      }))
+    });
+  });
+
+  app.post('/users/:id/devices', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const input = validate(
+      z.object({
+        deviceId: z.string().trim().min(8, '设备标识至少 8 位').max(128, '设备标识过长'),
+        label: z.string().trim().max(40, '设备名称最多 40 字').optional()
+      }),
+      request.body
+    );
+    const actor = request.auth!.user;
+    const target = db.get<{ id: string; username: string }>('SELECT id, username FROM users WHERE id = ?', id);
+    if (!target) throw errors.notFound('员工账号不存在');
+    const now = nowIso();
+    const existing = db.get<{ id: string; status: string }>(
+      'SELECT id, status FROM device_bindings WHERE user_id = ? AND device_id = ?',
+      id,
+      input.deviceId
+    );
+    db.tx(() => {
+      if (existing) {
+        db.run(
+          "UPDATE device_bindings SET status = 'ACTIVE', label = ?, last_seen_at = ?, revoked_at = NULL, revoked_by = NULL, created_by = ? WHERE id = ?",
+          input.label ?? '',
+          now,
+          actor.id,
+          existing.id
+        );
+      } else {
+        db.run(
+          `INSERT INTO device_bindings(id, user_id, device_id, label, status, first_seen_at, last_seen_at, created_by)
+           VALUES (?, ?, ?, ?, 'ACTIVE', ?, ?, ?)`,
+          newId(),
+          id,
+          input.deviceId,
+          input.label ?? '',
+          now,
+          now,
+          actor.id
+        );
+      }
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'DEVICE_REGISTER',
+        resourceType: 'USER',
+        resourceId: id,
+        result: 'SUCCESS',
+        after: { username: target.username, deviceId: input.deviceId, label: input.label ?? '' }
+      });
+    });
+    return ok(reply, request, { registered: true });
+  });
+
+  app.delete('/users/:id/devices/:deviceId', admin, async (request, reply) => {
+    const { id, deviceId } = validate(
+      z.object({ id: z.string().min(1), deviceId: z.string().min(1) }),
+      request.params
+    );
+    const actor = request.auth!.user;
+    const target = db.get<{ id: string; username: string }>('SELECT id, username FROM users WHERE id = ?', id);
+    if (!target) throw errors.notFound('员工账号不存在');
+    const binding = db.get<{ id: string }>(
+      'SELECT id FROM device_bindings WHERE user_id = ? AND device_id = ?',
+      id,
+      deviceId
+    );
+    if (!binding) throw errors.notFound('该设备未登记');
+    const now = nowIso();
+    db.tx(() => {
+      db.run(
+        "UPDATE device_bindings SET status = 'REVOKED', revoked_at = ?, revoked_by = ? WHERE id = ?",
+        now,
+        actor.id,
+        binding.id
+      );
+      // 撤销设备后，立即失效该设备上已有的会话
+      db.run(
+        'UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND device_id = ? AND revoked_at IS NULL',
+        now,
+        id,
+        deviceId
+      );
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'DEVICE_REVOKE',
+        resourceType: 'USER',
+        resourceId: id,
+        result: 'SUCCESS',
+        after: { username: target.username, deviceId }
+      });
+    });
+    return ok(reply, request, { revoked: true });
   });
 }
 

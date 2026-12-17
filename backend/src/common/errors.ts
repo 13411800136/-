@@ -54,7 +54,7 @@ export class AppError extends Error {
 export const errors = {
   validation: (message = '请求参数不合法', details?: unknown) => new AppError('VALIDATION_ERROR', message, details),
   unauthenticated: (message = '请先登录') => new AppError('UNAUTHENTICATED', message),
-  forbidden: (message = '没有权限执行该操作') => new AppError('FORBIDDEN', message),
+  forbidden: (message = '没有权限执行该操作', details?: unknown) => new AppError('FORBIDDEN', message, details),
   notFound: (message = '资源不存在') => new AppError('NOT_FOUND', message),
   conflict: (message: string, details?: unknown) => new AppError('CONFLICT', message, details),
   stock: (message = '库存不足', details?: unknown) => new AppError('STOCK_INSUFFICIENT', message, details),

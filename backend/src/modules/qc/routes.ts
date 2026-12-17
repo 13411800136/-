@@ -381,6 +381,77 @@ export async function registerQcRoutes(app: FastifyInstance, ctx: AppContext): P
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
 
+  // F（R12）十分钟安全撤销：仅允许撤销最近一条尚未处置的质检记录。
+  app.post('/qc-records/:id/void', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const actor = request.auth!.user;
+    const record = db.get<{
+      id: string;
+      production_order_id: string;
+      inspected_qty: number;
+      qualified_qty: number;
+      unqualified_qty: number;
+      decision: string | null;
+      mixed_disposition: number;
+      created_at: string;
+      inspector_id: string;
+    }>(
+      `SELECT id, production_order_id, inspected_qty, qualified_qty, unqualified_qty,
+              decision, mixed_disposition, created_at, inspector_id
+       FROM qc_records WHERE id = ?`,
+      id
+    );
+    if (!record) throw errors.notFound('质检记录不存在');
+    const task = db.get<{ order_id: string }>('SELECT order_id FROM production_orders WHERE id = ?', record.production_order_id);
+    if (!task) throw errors.notFound('生产任务不存在');
+    const order = getOrderOrThrow(db, task.order_id);
+    assertOrderActive(order);
+    if (record.decision !== null || record.mixed_disposition === 1) {
+      throw errors.invalidState('质检记录已处置，不能撤销；请按更正流程处理');
+    }
+    const ageMs = Date.now() - Date.parse(record.created_at);
+    if (Number.isNaN(ageMs) || ageMs > 10 * 60_000) {
+      throw errors.invalidState('质检记录超过 10 分钟，不能安全撤销', { createdAt: record.created_at });
+    }
+    const latest = db.get<{ id: string }>(
+      `SELECT q.id FROM qc_records q JOIN production_orders p ON p.id = q.production_order_id
+       WHERE p.order_id = ? ORDER BY q.created_at DESC, q.id DESC LIMIT 1`,
+      task.order_id
+    );
+    if (latest?.id !== record.id) {
+      throw errors.invalidState('只能撤销最近一条质检记录，请先撤销后提交的记录');
+    }
+    db.tx(() => {
+      db.run('DELETE FROM qc_records WHERE id = ?', id);
+      addTimeline(db, {
+        orderId: task.order_id,
+        eventType: 'QC_RECORD_VOIDED',
+        actor,
+        resourceType: 'QC_RECORD',
+        resourceId: id,
+        quantity: record.inspected_qty,
+        payload: { taskId: record.production_order_id, qualified: record.qualified_qty, unqualified: record.unqualified_qty }
+      });
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'QC_RECORD_VOID',
+        resourceType: 'QC_RECORD',
+        resourceId: id,
+        result: 'SUCCESS',
+        before: {
+          taskId: record.production_order_id,
+          inspected: record.inspected_qty,
+          qualified: record.qualified_qty,
+          unqualified: record.unqualified_qty,
+          inspectorId: record.inspector_id,
+          createdAt: record.created_at
+        }
+      });
+    });
+    return ok(reply, request, { id, voided: true });
+  });
+
   app.post('/qc-records/:id/decision', qcDecision, async (request, reply) => {
     const { id: qcId } = validate(idParam, request.params);
     const key = requireIdempotencyKey(request);

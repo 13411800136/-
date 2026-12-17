@@ -51,3 +51,6 @@ archives/
 review-shots*/
 diag-*.png
 .buildtmp/
+
+# Office 打开文件时产生的锁文件
+~$*

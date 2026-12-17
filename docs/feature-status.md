@@ -142,11 +142,11 @@
 
 | 需求 | 是否选做 | 状态 | 已实现切片/边界 | 证据 |
 | --- | --- | --- | --- | --- |
-| R01 F 账户生命周期 | 是（受控设备为可选项未做） | **已验收** | 停用/重置密码/角色变更均撤销旧会话；角色变更校验部门类别并保护最后一个管理员；可单独撤销某账号全部会话；全流程审计 | `master-session.test.ts`、`f-account-audit.test.ts` |
+| R01 F 账户生命周期 | 是（含受控设备） | **已验收** | 停用/重置密码/角色变更均撤销旧会话；角色变更校验部门类别并保护最后一个管理员；可单独撤销某账号全部会话；受控设备：登记/撤销设备、未登记设备登录 403、撤销设备即时失效会话；全流程审计 | `master-session.test.ts`、`f-account-audit.test.ts`、`device-control.test.ts` |
 | R07 F 多部门/分批反馈 | 是 | **已验收** | 多任务/多部门并行、逐任务反馈与质检；超量授权（管理员设上限与原因，未授权拒绝）；任意顺序回流并记录原因；工艺档案按任务留档 | `order-ops.test.ts`、`f-production-ext.test.ts` |
 | R09 F 部分合格/返工/报废 | 是（兼容双模式） | **已验收** | 保留整条 PASS/REWORK/SCRAP；新增按数量混合处置（合格放行 + 返工/报废拆分）；20% 阈值自动标记并升级提醒；返工任务关联原 QC 与原生产任务；数量守恒校验；报废原因通过处置备注记录 | `order-flow.test.ts`、`inline-master-qc-finance.test.ts`、`f-qc-mixed.test.ts` |
 | R10 F 多批次/今日累计 | 是 | **已验收** | 包装记录自动编号（`batch_no`）；`GET /packing/today` 按自然日汇总批次数、数量与涉及订单；订单详情显示“第 N 批” | `f-packing-shipment-analytics.test.ts` |
-| R12 F 10 分钟撤销 | 是 | **已验收** | 包装/发货记录十分钟内可安全撤销：仅最近一条、删除记录并写时间线与审计快照；发货撤销后订单从已完成回落到待发货；五类基础业务记录仍统一 409 | `f-packing-shipment-analytics.test.ts` |
+| R12 F 10 分钟撤销 | 是 | **已验收** | 到货、生产反馈、质检、包装、发货五类记录十分钟内可安全撤销：仅最近一条、写时间线与审计；状态不匹配（已进入下一阶段/已处置）或超时拒绝；发货撤销后订单回落到待发货 | `f-packing-shipment-analytics.test.ts`、`f-void-ext.test.ts` |
 | R17 F 多类型/多层级/软删除 | 是 | **已验收** | 订单/采购单/生产任务三级附件；软删除（下载立即失效）+ 按保留期清理（`POST /attachments/cleanup`），元数据保留 `purged_at` | `f-multilevel.test.ts`、`export-attachment.test.ts` |
 | R19 F 多报表/历史 | 是 | **已验收** | 采购/生产/质检/发货四张报表，支持 xlsx、docx、pdf；导出历史记录报表、格式、行数与操作者；非法格式明确 400 | `f-reports.test.ts` |
 | R20 F 分类/交期提醒 | 是 | **已验收** | 分类筛选与分类未读计数；全部已读；7 天/逾期交期提醒每日去重；启动与定时间隔补执行（`REMINDER_INTERVAL_MINUTES`） | `f-multilevel.test.ts`、`notifications-*` |

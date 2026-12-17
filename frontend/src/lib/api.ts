@@ -1,3 +1,5 @@
+import { getDeviceId } from './device';
+
 const BASE = '/api/v1';
 
 export class ApiError extends Error {
@@ -71,6 +73,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       ...init,
       headers: {
         Accept: 'application/json',
+        'X-Device-Id': getDeviceId(),
         ...(init.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...init.headers
       }

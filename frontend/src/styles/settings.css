@@ -337,3 +337,128 @@ html[data-style='glass'] .storage-path-copy code {
 .storage-section-head[aria-expanded='true'] .storage-path-chevron {
   transform: rotate(180deg);
 }
+
+/* 员工编辑 · 受控设备 */
+.device-control {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-2);
+}
+
+.device-control-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.device-control-head strong {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.device-control-head small {
+  display: block;
+  margin-top: 3px;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.device-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  font-size: 11.5px;
+}
+
+.device-list code {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.device-list li > span:nth-of-type(1) {
+  flex: 1;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-state {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--card-2);
+  color: var(--faint);
+  font-size: 10.5px;
+}
+
+.device-state.is-active {
+  background: color-mix(in srgb, var(--success, #2f7d5f) 14%, transparent);
+  color: var(--success, #2f7d5f);
+}
+
+.device-revoke {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--danger, #b0442f);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.device-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.device-add > :first-child,
+.device-add > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 记录列表 · 十分钟撤销按钮 */
+.record-list > div {
+  flex: 1;
+}
+
+.record-revoke {
+  flex: none;
+  align-self: center;
+  padding: 2px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--danger, #b0442f);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.record-revoke:hover {
+  background: color-mix(in srgb, var(--danger, #b0442f) 10%, transparent);
+}

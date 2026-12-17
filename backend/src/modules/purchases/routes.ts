@@ -352,4 +352,70 @@ export async function registerPurchaseRoutes(app: FastifyInstance, ctx: AppConte
     reply.header('Idempotent-Replayed', String(result.replayed));
     return ok(reply, request, result.data, result.replayed ? 200 : result.status);
   });
+
+  // F（R12）十分钟安全撤销：撤销最近一条到货记录，订单必须仍在采购中。
+  app.post('/arrivals/:id/void', admin, async (request, reply) => {
+    const { id } = validate(idParam, request.params);
+    const actor = request.auth!.user;
+    const record = db.get<{
+      id: string;
+      purchase_item_id: string;
+      quantity: number;
+      note: string;
+      created_at: string;
+      operator_id: string;
+    }>(
+      'SELECT id, purchase_item_id, quantity, note, created_at, operator_id FROM arrival_records WHERE id = ?',
+      id
+    );
+    if (!record) throw errors.notFound('到货记录不存在');
+    const context = loadPurchaseContext(db, record.purchase_item_id);
+    if (context.order.cancelled_at) {
+      throw errors.invalidState('订单已撤销，不能继续操作到货记录');
+    }
+    if (context.order.status !== 'PURCHASING') {
+      throw errors.invalidState('订单已进入生产，不能撤销到货记录', { status: context.order.status });
+    }
+    const ageMs = Date.now() - Date.parse(record.created_at);
+    if (Number.isNaN(ageMs) || ageMs > 10 * 60_000) {
+      throw errors.invalidState('到货记录超过 10 分钟，不能安全撤销', { createdAt: record.created_at });
+    }
+    const latest = db.get<{ id: string }>(
+      'SELECT id FROM arrival_records WHERE purchase_item_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+      record.purchase_item_id
+    );
+    if (latest?.id !== record.id) {
+      throw errors.invalidState('只能撤销最近一条到货记录，请先撤销后提交的记录');
+    }
+    const arrivedAfter = context.arrivedQty - record.quantity;
+    db.tx(() => {
+      db.run('DELETE FROM arrival_records WHERE id = ?', id);
+      addTimeline(db, {
+        orderId: context.order.id,
+        eventType: 'ARRIVAL_VOIDED',
+        actor,
+        resourceType: 'ARRIVAL',
+        resourceId: id,
+        quantity: record.quantity,
+        payload: { arrivedAfter, purchasedQty: context.item.quantity }
+      });
+      writeAudit(db, {
+        requestId: request.id,
+        actor,
+        action: 'ARRIVAL_VOID',
+        resourceType: 'ARRIVAL',
+        resourceId: id,
+        result: 'SUCCESS',
+        before: {
+          purchaseItemId: record.purchase_item_id,
+          quantity: record.quantity,
+          note: record.note,
+          operatorId: record.operator_id,
+          createdAt: record.created_at
+        },
+        after: { arrivedAfter }
+      });
+    });
+    return ok(reply, request, { id, arrivedAfter });
+  });
 }

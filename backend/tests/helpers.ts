@@ -71,11 +71,19 @@ export async function createTestEnv(
   };
 }
 
-export async function login(app: FastifyInstance, username: string, password = 'Demo@2026'): Promise<string> {
+export async function login(
+  app: FastifyInstance,
+  username: string,
+  password = 'Demo@2026',
+  deviceId?: string
+): Promise<string> {
   const response = await app.inject({
     method: 'POST',
     url: '/api/v1/auth/login',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(deviceId ? { 'x-device-id': deviceId } : {})
+    },
     payload: { username, password }
   });
   if (response.statusCode !== 200) throw new Error(`登录失败 ${username}: ${response.body}`);

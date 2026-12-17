@@ -26,6 +26,7 @@ interface LoginRow {
   is_super_admin: number;
   active: number;
   session_version: number;
+  device_control_enabled: number;
   password_hash: string;
   password_salt: string;
 }
@@ -91,6 +92,7 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
     const row = db.get<LoginRow>(
       `SELECT u.id, u.username, u.display_name, u.role, u.department_id, u.password_hash,
               u.password_salt, u.is_super_admin, u.active, u.session_version,
+              u.device_control_enabled,
               d.name AS department_name, d.category AS department_category
        FROM users u LEFT JOIN departments d ON d.id = u.department_id
        WHERE u.username = ?`,
@@ -117,20 +119,60 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
     }
 
     clearFailures(rateKey);
+
+    // F（R01）受控设备：账号开启后只允许在已登记且未撤销的设备上登录。
+    const deviceIdHeader = request.headers['x-device-id'];
+    const deviceId = (Array.isArray(deviceIdHeader) ? deviceIdHeader[0] : deviceIdHeader)?.trim().slice(0, 128) || null;
+    if (row.device_control_enabled === 1) {
+      if (!deviceId) {
+        writeAudit(db, {
+          requestId: request.id,
+          actor: { id: row.id, displayName: row.display_name },
+          action: 'AUTH_LOGIN',
+          resourceType: 'SESSION',
+          result: 'FAILURE',
+          errorCode: 'FORBIDDEN',
+          detail: '受控设备账号缺少设备标识'
+        });
+        throw errors.forbidden('该账号已启用受控设备，请使用已登记的设备登录', { deviceIdRequired: true });
+      }
+      const binding = db.get<{ id: string }>(
+        "SELECT id FROM device_bindings WHERE user_id = ? AND device_id = ? AND status = 'ACTIVE'",
+        row.id,
+        deviceId
+      );
+      if (!binding) {
+        writeAudit(db, {
+          requestId: request.id,
+          actor: { id: row.id, displayName: row.display_name },
+          action: 'AUTH_LOGIN',
+          resourceType: 'SESSION',
+          result: 'FAILURE',
+          errorCode: 'FORBIDDEN',
+          detail: `受控设备未登记：${deviceId}`
+        });
+        throw errors.forbidden('当前设备未受控，请联系管理员在「基础数据 → 员工账号 → 受控设备」登记后再登录', {
+          deviceId
+        });
+      }
+      db.run('UPDATE device_bindings SET last_seen_at = ? WHERE id = ?', nowIso(), binding.id);
+    }
+
     const token = randomToken();
     const expiresAt = new Date(Date.now() + config.sessionTtlHours * 3_600_000);
     const sessionId = newId();
     db.tx(() => {
       db.run(
-        `INSERT INTO sessions(id, user_id, token_hash, session_version, created_at, expires_at, last_seen_at, revoked_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+        `INSERT INTO sessions(id, user_id, token_hash, session_version, created_at, expires_at, last_seen_at, revoked_at, device_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
         sessionId,
         row.id,
         hashToken(token, config.authPepper),
         row.session_version ?? 1,
         nowIso(),
         expiresAt.toISOString(),
-        nowIso()
+        nowIso(),
+        deviceId
       );
       db.run('DELETE FROM sessions WHERE expires_at < ?', nowIso());
       writeAudit(db, {

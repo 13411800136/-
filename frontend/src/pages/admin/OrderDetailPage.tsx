@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -20,6 +20,7 @@ import {
   UserRound
 } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
+import { confirmWorkflow } from '../../lib/confirm';
 import { fmtDate, fmtDateTime, fmtMoney, STATUS_TONE, dueLabel } from '../../lib/format';
 import { useAsync, useDocumentTitle } from '../../lib/hooks';
 import type { Attachment, ExceptionItem, OrderDetail, TimelineEvent } from '../../lib/types';
@@ -177,6 +178,23 @@ export function OrderDetailPage() {
     try {
       await api.post(`/${kind === 'packing' ? 'packing-records' : 'shipments'}/${recordId}/void`, {});
       toast.success('已撤销', `${label}已回退`);
+      refreshAll();
+    } catch (reason) {
+      toast.error('撤销失败', errorMessage(reason));
+    }
+  };
+
+  /** R12 扩展：到货、生产反馈、质检同样支持十分钟内撤销。 */
+  const voidRecentRecord = async (path: string, label: string) => {
+    const confirmed = await confirmWorkflow({
+      title: `撤销${label}？`,
+      message: '只支持最近一条、创建 10 分钟内的记录；撤销后数量回退，并写入时间线与审计，不可恢复。',
+      confirmText: '确认撤销'
+    });
+    if (!confirmed) return;
+    try {
+      await api.post(path, {});
+      toast.success(`已撤销${label}`, '数量已回退，可在时间线与审计中查看记录');
       refreshAll();
     } catch (reason) {
       toast.error('撤销失败', errorMessage(reason));
@@ -496,6 +514,15 @@ export function OrderDetailPage() {
                                 {arrival.note ? ` · ${arrival.note}` : ''}
                               </span>
                             </div>
+                            {canVoidWithinTenMinutes(arrival.createdAt) ? (
+                              <button
+                                type="button"
+                                className="record-revoke"
+                                onClick={() => void voidRecentRecord(`/arrivals/${arrival.id}/void`, '到货记录')}
+                              >
+                                撤销
+                              </button>
+                            ) : null}
                           </li>
                         ))}
                       </ul>
@@ -621,6 +648,17 @@ export function OrderDetailPage() {
                                 {feedback.note ? ` · ${feedback.note}` : ''}
                               </span>
                             </div>
+                            {canVoidWithinTenMinutes(feedback.createdAt) ? (
+                              <button
+                                type="button"
+                                className="record-revoke"
+                                onClick={() =>
+                                  void voidRecentRecord(`/production-feedbacks/${feedback.id}/void`, '生产反馈')
+                                }
+                              >
+                                撤销
+                              </button>
+                            ) : null}
                           </li>
                         ))}
                       </ul>
@@ -755,6 +793,15 @@ export function OrderDetailPage() {
                             {record.decidedByName ? ` · ${record.decidedByName} 放行` : ''}
                           </span>
                         </div>
+                        {!record.decision && !record.mixedDisposition && canVoidWithinTenMinutes(record.createdAt) ? (
+                          <button
+                            type="button"
+                            className="record-revoke"
+                            onClick={() => void voidRecentRecord(`/qc-records/${record.id}/void`, '质检记录')}
+                          >
+                            撤销
+                          </button>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
