@@ -113,6 +113,7 @@ export async function buildDocx(spec: ReportSpec): Promise<Buffer> {
   const bodyFontSize = spec.columns.length > 8 ? 16 : 18;
   const headerRow = new TableRow({
     tableHeader: true,
+    cantSplit: true,
     children: spec.columns.map(
       (column, index) =>
         new TableCell({
@@ -124,6 +125,7 @@ export async function buildDocx(spec: ReportSpec): Promise<Buffer> {
   const bodyRows = spec.rows.map(
     (row) =>
       new TableRow({
+        cantSplit: true,
         children: spec.columns.map(
           (column, index) =>
             new TableCell({
